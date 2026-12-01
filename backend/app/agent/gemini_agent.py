@@ -19,6 +19,7 @@ source of financial truth — every figure must originate from a tool result.
 from __future__ import annotations
 
 import logging
+import os
 from datetime import datetime
 from typing import Dict, List, Optional
 
@@ -33,7 +34,7 @@ logger = logging.getLogger(__name__)
 
 MAX_TOOL_ROUNDS = 6
 MAX_HISTORY_MESSAGES = 16
-GEMINI_TIMEOUT_SECONDS = 40.0
+GEMINI_TIMEOUT_SECONDS = float(os.getenv("GEMINI_TIMEOUT_SECONDS", "12.0"))
 
 
 def _today_line() -> str:

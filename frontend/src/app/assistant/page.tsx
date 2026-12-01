@@ -141,7 +141,7 @@ function AssistantBubble({ message, onAction }: { message: Message; onAction: (t
               <ShieldCheck className="w-3 h-3" /> Verified data
             </span>
           )}
-          <span>{message.provider === 'llm' ? 'AI language layer' : 'Direct tool report'}</span>
+          <span>{message.provider === 'gemini' || message.provider === 'llm' ? 'AI language layer' : 'Direct tool report'}</span>
           {message.refused && (
             <span className="inline-flex items-center gap-1 text-caution-600">
               <ShieldAlert className="w-3 h-3" /> Policy refusal

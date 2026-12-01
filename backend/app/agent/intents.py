@@ -313,7 +313,12 @@ class IntentResolver:
             return ResolvedIntent(MERCHANT_ANALYSIS, {"start": start, "end": end, "label": label}, t)
 
         # --- Cash flow ---
-        if re.search(r"\b(analyze|analysis of|show|explain|about|my)\b.*\bcash ?flow\b|\bcash ?flow\b.*\b(analys|analyz|explain|summary|review)\b", t_l):
+        if re.search(
+            r"\b(analyze|analysis of|show|explain|about|my)\b.*\bcash ?flow\b"
+            r"|\bcash ?flow\b.*\b(analys|analyz|explain|summary|review)\b"
+            r"|\b(monthly|current|total|my)?\s*(income|revenue|inflow|cash ?flow)\b",
+            t_l,
+        ):
             start, end, label = self._resolve_period(t_l)
             return ResolvedIntent(CASH_FLOW_ANALYSIS, {"start": start, "end": end, "label": label}, t)
         if re.search(r"\b(runway|how long will (my )?(cash|money) last)\b", t_l):

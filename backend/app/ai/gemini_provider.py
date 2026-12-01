@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 import os
+import socket
 import sys
 import json
 import time
@@ -171,9 +172,9 @@ class GeminiProvider(AIProvider):
             err_body = exc.read().decode("utf-8", errors="replace")
             # Do NOT print the api_key or full raw URL with key
             raise AIProviderError(f"Gemini API returned HTTP {exc.code}: {err_body}") from exc
-        except (urllib.error.URLError, TimeoutError) as exc:
+        except (urllib.error.URLError, TimeoutError, socket.timeout) as exc:
             msg = str(exc)
-            if "timed out" in msg.lower():
+            if isinstance(exc, (TimeoutError, socket.timeout)) or "timed out" in msg.lower():
                 raise AITimeoutError(f"Gemini request timed out: {msg}") from exc
             raise AIConnectionError(f"Gemini connection failed: {msg}") from exc
         except json.JSONDecodeError as exc:
@@ -273,9 +274,9 @@ class GeminiProvider(AIProvider):
         except urllib.error.HTTPError as exc:
             err_body = exc.read().decode("utf-8", errors="replace")
             raise _GeminiHTTPError(exc.code, err_body[:400]) from exc
-        except (urllib.error.URLError, TimeoutError) as exc:
+        except (urllib.error.URLError, TimeoutError, socket.timeout) as exc:
             msg = str(exc)
-            if "timed out" in msg.lower():
+            if isinstance(exc, (TimeoutError, socket.timeout)) or "timed out" in msg.lower():
                 raise AITimeoutError(f"Gemini request timed out: {msg}") from exc
             raise AIConnectionError(f"Gemini connection failed: {msg}") from exc
         except json.JSONDecodeError as exc:
