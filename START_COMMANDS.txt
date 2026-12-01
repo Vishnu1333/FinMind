@@ -14,11 +14,11 @@ TERMINAL 1: START BACKEND (FastAPI - Port 8000)
 Open a terminal tab and run:
 
 cd /Users/vishnuvardhan/Downloads/FinMind
-source backend/venv/bin/activate
+source .venv/bin/activate
 uvicorn backend.app.main:app --reload --host 0.0.0.0 --port 8000
 
 (Alternatively, in a single command without activating manually:
-cd /Users/vishnuvardhan/Downloads/FinMind && backend/venv/bin/uvicorn backend.app.main:app --reload --host 0.0.0.0 --port 8000
+cd /Users/vishnuvardhan/Downloads/FinMind && .venv/bin/uvicorn backend.app.main:app --reload --host 0.0.0.0 --port 8000
 )
 
 --------------------------------------------------------------------------------
@@ -43,7 +43,7 @@ OPTIONAL: RUNNING TESTS
 --------------------------------------------------------------------------------
 Backend Test Suite (from root):
 cd /Users/vishnuvardhan/Downloads/FinMind
-backend/venv/bin/pytest backend/tests/ -v
+.venv/bin/pytest backend/tests/ -v
 
 Frontend Build / Type-Check:
 cd /Users/vishnuvardhan/Downloads/FinMind/frontend

@@ -6,8 +6,8 @@ if [ "$PYTHON_VERSION" -ne 3 ]; then
   exit 1
 fi
 # Create virtual environment
-python3 -m venv backend/venv
-source backend/venv/bin/activate
+python3 -m venv .venv
+source .venv/bin/activate
 pip install --upgrade pip
 pip install -r requirements.txt
-echo "Setup complete. Activate with: source backend/venv/bin/activate"
+echo "Setup complete. Activate with: source .venv/bin/activate"

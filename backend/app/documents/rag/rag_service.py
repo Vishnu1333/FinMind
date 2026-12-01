@@ -8,7 +8,7 @@ from retrieved evidence using explicit `<retrieved_evidence>` delimiters.
 
 from __future__ import annotations
 
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 
 from backend.app.db import get_db
 from backend.app.documents.retrieval.retrieval_service import RetrievalService, RetrievalResult
@@ -45,9 +45,9 @@ def answer_question(
     question: str,
     business_id: int,
     *,
-    document_id: int | None = None,
-    document_type: str | None = None,
-    source: str | None = None,
+    document_id: Optional[int] = None,
+    document_type: Optional[str] = None,
+    source: Optional[str] = None,
     top_k: int = 5,
     privacy_sensitive: bool = False,
 ) -> Dict[str, Any]:

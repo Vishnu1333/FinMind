@@ -35,9 +35,10 @@ def upgrade() -> None:
     # 1️⃣ Install the pgvector extension (PostgreSQL only)
     # --------------------------------------------------------------
     try:
-    # op.execute("CREATE EXTENSION IF NOT EXISTS vector;")  # Skipped as pgvector not installed
-except Exception:
-    pass
+        # op.execute("CREATE EXTENSION IF NOT EXISTS vector;")  # Skipped as pgvector not installed
+        pass
+    except Exception:
+        pass
 
     # --------------------------------------------------------------
     # 2️⃣ documents table – business‑level ownership and audit fields
