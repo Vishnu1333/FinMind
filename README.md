@@ -25,7 +25,7 @@ FinMind brings financial data management, analytics, machine-learning insights, 
 | Frontend | Next.js, React, TypeScript |
 | Backend API | Python, FastAPI |
 | Database | PostgreSQL, pgvector |
-| Machine Learning | PyTorch; time-series and anomaly-detection components |
+| Machine Learning | NumPy recurrent models (RNN/LSTM/GRU), scikit-learn classifiers and Isolation Forest, pandas, statsmodels |
 | AI integration | Gemini API and Ollama (where configured) |
 | Migrations | Alembic |
 | Deployment | Vercel for the frontend; a separate host is required for the API and database |
@@ -89,9 +89,18 @@ Use the scripts defined in `frontend/package.json` to run or build the applicati
 - Configure the frontend API URL, backend CORS origins, database credentials, and AI provider credentials in the appropriate hosting environment variables.
 - Never put private backend credentials in client-exposed variables.
 
-## Data and Model Assets
+## Data, Models and Architecture
 
-Large raw datasets, generated outputs, local virtual environments, dependency folders, and secrets should be stored outside Git where appropriate. Follow the repository's `.gitignore` rules and the data instructions in the project documentation.
+FinMind's six used public datasets are assigned to three separate workflows: two forecasting datasets, two fraud/anomaly datasets and two credit-risk datasets. They are **not** merged into one training table. The repository records dataset provenance, preprocessing, splits, evaluation metrics and artifact status in manifests, reports and the model registry.
+
+See the detailed references:
+- [Dataset, model and backend architecture reference](docs/FINMIND_DATASET_MODEL_ARCHITECTURE.md)
+- [Frontend, Intelligence Lab and fast-AI implementation master prompt](docs/FINMIND_FRONTEND_AI_REFRESH_MASTER_PROMPT.md)
+- [ML training report](data/reports/ML_TRAINING_REPORT.md)
+
+The forecasting evaluation compares RNN, LSTM and GRU against AR(14), moving-average and naïve baselines. GRU is selected for the recorded pooled recursive 30-day scaled-MAE task. Its R² is a regression metric, **not an accuracy percentage**. Credit-risk artifacts are currently marked artifact-only; consult the architecture reference before describing which models are served by the API.
+
+Large raw datasets, generated outputs, local virtual environments, dependency folders, and secrets should be stored outside Git where appropriate. Follow the repository's `.gitignore` rules and each dataset's licence terms.
 
 ## Project Status
 
