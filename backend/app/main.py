@@ -35,9 +35,13 @@ app = FastAPI(title="FinMind", version="1.0.0", description="AI-powered SME fina
 
 # CORS – the Next.js frontend is a separate origin during development/production.
 allowed_origins = os.getenv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
+# Local development servers may run on any port (Next.js moves to 3001+ when
+# 3000 is busy), so localhost origins on any port are always accepted.
+local_origin_regex = os.getenv("CORS_LOCAL_ORIGIN_REGEX", r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[o.strip() for o in allowed_origins.split(",") if o.strip()],
+    allow_origin_regex=local_origin_regex or None,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
