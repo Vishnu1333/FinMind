@@ -17,6 +17,11 @@ export function OceanBackdrop() {
   }, []);
   return (
     <div className="ocean-backdrop" aria-hidden data-paused={paused ? 'true' : 'false'}>
+      <div className="aurora aurora-1" />
+      <div className="aurora aurora-2" />
+      <div className="aurora aurora-3" />
+      <div className="aurora aurora-4" />
+      <div className="depth-grid" />
       <svg viewBox="0 0 1600 900" preserveAspectRatio="none">
         <path
           className="ribbon"
@@ -39,6 +44,18 @@ export function OceanBackdrop() {
     </div>
   );
 }
+
+/* Fixed (not random) so server and client render identically. */
+const PARTICLES = [
+  { x: 210, y: 200, r: 1.4, rise: 9, delay: 0, dx: 12, peak: 0.7 },
+  { x: 268, y: 214, r: 1, rise: 11, delay: 2.2, dx: -8, peak: 0.55 },
+  { x: 318, y: 196, r: 1.8, rise: 8, delay: 4.1, dx: 16, peak: 0.8 },
+  { x: 356, y: 210, r: 1.2, rise: 12, delay: 1.3, dx: -12, peak: 0.6 },
+  { x: 404, y: 204, r: 1.6, rise: 10, delay: 5.6, dx: 10, peak: 0.75 },
+  { x: 446, y: 216, r: 1, rise: 9.5, delay: 3.2, dx: -6, peak: 0.5 },
+  { x: 484, y: 198, r: 1.3, rise: 13, delay: 6.8, dx: 8, peak: 0.65 },
+  { x: 238, y: 190, r: 0.9, rise: 10.5, delay: 7.4, dx: 6, peak: 0.5 },
+];
 
 /**
  * Dashboard hero illustration: layered translucent ribbons, a soft light
@@ -106,8 +123,23 @@ export function FinancialHeroArt({ className }: { className?: string }) {
         className="diagram-edge"
         style={{ ['--dash' as string]: 160, strokeDasharray: 160 }}
       />
+      {/* light particles rising through the scene */}
+      {PARTICLES.map((p, i) => (
+        <circle
+          key={i}
+          className="particle"
+          cx={p.x}
+          cy={p.y}
+          r={p.r}
+          fill="#e6f5ff"
+          style={{ ['--rise' as string]: `${p.rise}s`, ['--delay' as string]: `${p.delay}s`, ['--dx' as string]: `${p.dx}px`, ['--peak' as string]: p.peak }}
+        />
+      ))}
+      <circle className="ping-ring" cx="372" cy="92" r="11" fill="none" stroke="#bfe6ff" strokeWidth="1" />
+      <circle className="ping-ring ping-ring-2" cx="372" cy="92" r="11" fill="none" stroke="#bfe6ff" strokeWidth="1" />
       <circle cx="372" cy="92" r="11" fill="#ffffff" fillOpacity="0.12" stroke="#ffffff" strokeOpacity="0.55" />
       <circle cx="372" cy="92" r="4" fill="#ffffff" />
+      <circle className="ping-ring" cx="500" cy="34" r="6" fill="none" stroke="#ffffff" strokeOpacity="0.7" strokeWidth="1" />
       <circle cx="500" cy="34" r="3.5" fill="#ffffff" />
     </svg>
   );
@@ -116,8 +148,91 @@ export function FinancialHeroArt({ className }: { className?: string }) {
 /** Small decorative emblem for page headers: a glass tile with an icon. */
 export function PageEmblem({ children }: { children: React.ReactNode }) {
   return (
-    <span className="glass-tinted glass-specular relative inline-flex w-11 h-11 rounded-2xl items-center justify-center text-primary-600 shrink-0">
-      {children}
+    <span className="relative inline-flex shrink-0">
+      <span className="emblem-halo" aria-hidden />
+      <span className="glass-tinted relative inline-flex w-11 h-11 rounded-2xl items-center justify-center text-primary-600">
+        {children}
+      </span>
     </span>
+  );
+}
+
+/**
+ * Tiny trend line for a KPI tile. Draws once when it mounts; values come
+ * from the caller's real series (nothing is generated here).
+ */
+export function Sparkline({
+  values,
+  tone = 'primary',
+  className,
+  label,
+}: {
+  values: number[];
+  tone?: 'primary' | 'positive' | 'negative';
+  className?: string;
+  label?: string;
+}) {
+  const id = useId().replace(/:/g, '');
+  const pts = values.filter((v) => Number.isFinite(v));
+  if (pts.length < 2) return null;
+  const W = 120;
+  const H = 36;
+  const min = Math.min(...pts);
+  const max = Math.max(...pts);
+  const span = max - min || 1;
+  const xy = pts.map((v, i) => [(i / (pts.length - 1)) * W, H - 3 - ((v - min) / span) * (H - 8)] as const);
+  // smooth with a simple Catmull-Rom → Bézier conversion
+  let d = `M ${xy[0][0].toFixed(1)} ${xy[0][1].toFixed(1)}`;
+  for (let i = 0; i < xy.length - 1; i++) {
+    const p0 = xy[Math.max(0, i - 1)];
+    const p1 = xy[i];
+    const p2 = xy[i + 1];
+    const p3 = xy[Math.min(xy.length - 1, i + 2)];
+    const c1x = p1[0] + (p2[0] - p0[0]) / 6;
+    const c1y = p1[1] + (p2[1] - p0[1]) / 6;
+    const c2x = p2[0] - (p3[0] - p1[0]) / 6;
+    const c2y = p2[1] - (p3[1] - p1[1]) / 6;
+    d += ` C ${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+  }
+  const color = tone === 'positive' ? 'var(--chart-income)' : tone === 'negative' ? 'var(--chart-expense)' : 'var(--chart-net)';
+  const last = xy[xy.length - 1];
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className={className} role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true} preserveAspectRatio="none" overflow="visible">
+      <defs>
+        <linearGradient id={`${id}-a`} x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stopColor={color} stopOpacity="0.28" />
+          <stop offset="1" stopColor={color} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path className="spark-area" d={`${d} L ${W} ${H} L 0 ${H} Z`} fill={`url(#${id}-a)`} />
+      <path className="spark-line" d={d} pathLength={1} fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+      <circle className="spark-dot" cx={last[0]} cy={last[1]} r={2.6} fill={color} stroke="var(--surface)" strokeWidth={1.4} />
+    </svg>
+  );
+}
+
+/**
+ * Empty-state illustration: a glass tile floating inside slowly turning
+ * orbits. Decorative; the empty state's text carries the meaning.
+ */
+export function EmptyIllustration({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="relative w-28 h-28 mb-3" aria-hidden>
+      <svg viewBox="0 0 112 112" className="absolute inset-0 w-full h-full">
+        <circle cx="56" cy="56" r="52" fill="var(--primary-50)" opacity="0.55" />
+        <g className="orbit">
+          <circle cx="56" cy="56" r="46" fill="none" stroke="var(--line-strong)" strokeDasharray="2 6" />
+          <circle cx="102" cy="56" r="3" fill="var(--primary-500)" />
+        </g>
+        <g className="orbit orbit-reverse">
+          <circle cx="56" cy="56" r="34" fill="none" stroke="var(--line)" strokeDasharray="1 5" />
+          <circle cx="56" cy="22" r="2.2" fill="var(--chart-2)" />
+          <circle cx="32" cy="80" r="1.8" fill="var(--chart-3)" />
+        </g>
+      </svg>
+      <div className="float-y absolute inset-0 flex items-center justify-center">
+        <div className="glass-tinted w-14 h-14 rounded-2xl text-primary-600 flex items-center justify-center">{children}</div>
+      </div>
+    </div>
   );
 }

@@ -72,11 +72,22 @@ export default function PredictionsPage() {
           title="Predictions"
           subtitle="Forecasts from the registered GRU model, trained on public daily series and applied to your business's own history."
         />
-        <div className="flex items-center gap-3 text-[13px] text-ink-500">
-          <Cpu className="w-4 h-4" />
-          Training forecast models on your transaction history…
+        {/* Placeholders mirror the loaded layout (3 stat tiles, then the chart)
+            so nothing jumps when the forecast arrives. */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          {[0, 1, 2].map((i) => (
+            <Card key={i} className="p-5">
+              <Skeleton className="h-3 w-28" />
+              <Skeleton className="h-7 w-36 mt-3" />
+              <Skeleton className="h-3 w-40 mt-3" />
+            </Card>
+          ))}
         </div>
         <Card className="p-6">
+          <div className="flex items-center gap-2 text-[13px] text-ink-500 mb-4" role="status">
+            <Cpu className="w-4 h-4" />
+            Running the forecast model on your transaction history…
+          </div>
           <Skeleton className="h-72" />
         </Card>
       </div>

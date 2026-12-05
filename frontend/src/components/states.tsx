@@ -2,7 +2,7 @@
 
 import { RefreshCw } from 'lucide-react';
 import { Button, Card, Skeleton, cn } from './ui';
-import { PageEmblem } from './graphics';
+import { EmptyIllustration, PageEmblem } from './graphics';
 
 /** Full-page loading skeleton for data pages. */
 export function PageSkeleton({ rows = 3 }: { rows?: number }) {
@@ -45,9 +45,7 @@ export function EmptyState({
 }) {
   return (
     <div className={cn('flex flex-col items-center justify-center text-center py-14 px-6', className)}>
-      <div className="glass-tinted glass-specular w-14 h-14 rounded-2xl text-primary-600 flex items-center justify-center mb-4">
-        {icon}
-      </div>
+      <EmptyIllustration>{icon}</EmptyIllustration>
       <h3 className="text-[15px] font-semibold text-ink-900">{title}</h3>
       <p className="text-[13px] text-ink-500 mt-1 max-w-sm text-balance">{description}</p>
       {action && <div className="mt-5">{action}</div>}

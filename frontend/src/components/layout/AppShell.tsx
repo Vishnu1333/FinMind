@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ViewTransition, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -73,7 +73,7 @@ function NavLink({
     >
       <Icon
         className={cn(
-          'w-[18px] h-[18px] shrink-0 transition-transform duration-300 ease-[var(--ease-spring)] group-hover:scale-110',
+          'w-[18px] h-[18px] shrink-0 transition-transform duration-300 ease-[var(--ease-spring)] group-hover:scale-110 group-hover:-rotate-6',
           active ? 'text-primary-600' : '',
         )}
       />
@@ -446,7 +446,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 className="press focus-ring relative p-2 rounded-full text-ink-500 hover:text-ink-900 hover:bg-ink-950/[0.04] dark:hover:bg-white/[0.06]"
                 aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
               >
-                <Bell className="w-5 h-5" />
+                <Bell className={cn('w-5 h-5', unread > 0 && 'bell-ring')} />
                 {unread > 0 && (
                   <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-negative-500 ring-2 ring-[var(--glass-bg-strong)]" />
                 )}
@@ -456,13 +456,16 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main
-          id="main"
-          key={pathname}
-          className="animate-page flex-1 px-4 sm:px-6 lg:px-8 py-6 lg:py-8 max-w-[1240px] w-full mx-auto min-w-0"
-        >
-          {children}
-        </main>
+        {/* Route changes run as a view transition: the old page settles out and
+            the new one rises in. Browsers without the API use .animate-page. */}
+        <ViewTransition key={pathname} enter="page-swap" exit="page-swap" default="none">
+          <main
+            id="main"
+            className="animate-page flex-1 px-4 sm:px-6 lg:px-8 py-6 lg:py-8 max-w-[1240px] w-full mx-auto min-w-0"
+          >
+            {children}
+          </main>
+        </ViewTransition>
       </div>
     </div>
   );

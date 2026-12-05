@@ -77,6 +77,53 @@ export function useSpecular<T extends HTMLElement>() {
   return ref;
 }
 
+/**
+ * Pointer tilt for a physical object (the bank card face). Writes rotation
+ * and light position as CSS variables once per frame; fine pointers only,
+ * off under reduced motion. Max ±7°.
+ */
+export function useTilt<T extends HTMLElement>(max = 7) {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof window === 'undefined') return;
+    const fine = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    if (!fine || prefersReducedMotion()) return;
+    let frame = 0;
+    let nx = 0.5;
+    let ny = 0.5;
+    const write = () => {
+      frame = 0;
+      el.style.setProperty('--ry', `${((nx - 0.5) * 2 * max).toFixed(2)}deg`);
+      el.style.setProperty('--rx', `${((0.5 - ny) * 2 * max).toFixed(2)}deg`);
+      el.style.setProperty('--px', `${(nx * 100).toFixed(1)}%`);
+      el.style.setProperty('--py', `${(ny * 100).toFixed(1)}%`);
+    };
+    const onMove = (e: PointerEvent) => {
+      const r = el.getBoundingClientRect();
+      nx = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+      ny = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+      if (!frame) frame = requestAnimationFrame(write);
+    };
+    const onEnter = () => el.setAttribute('data-pointer', 'on');
+    const onLeave = () => {
+      el.setAttribute('data-pointer', 'off');
+      el.style.setProperty('--rx', '0deg');
+      el.style.setProperty('--ry', '0deg');
+    };
+    el.addEventListener('pointermove', onMove);
+    el.addEventListener('pointerenter', onEnter);
+    el.addEventListener('pointerleave', onLeave);
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      el.removeEventListener('pointermove', onMove);
+      el.removeEventListener('pointerenter', onEnter);
+      el.removeEventListener('pointerleave', onLeave);
+    };
+  }, [max]);
+  return ref;
+}
+
 /* -------------------------------------------------------------------------- */
 /* Glass panel                                                                 */
 /* -------------------------------------------------------------------------- */

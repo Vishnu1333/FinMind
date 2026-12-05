@@ -11,6 +11,7 @@ import { useApi } from '@/hooks/useApi';
 import { api, apiErrorMessage } from '@/lib/api';
 import { Card, Button, Modal, Skeleton } from '@/components/ui';
 import { EmptyState, ErrorState, PageHeader } from '@/components/states';
+import { useTilt } from '@/components/glass';
 
 interface CardItem {
   id: number;
@@ -20,15 +21,18 @@ interface CardItem {
 
 function CardVisual({ card, onBlock }: { card: CardItem; onBlock: (card: CardItem) => void }) {
   const blocked = card.status === 'blocked';
+  const tiltRef = useTilt<HTMLDivElement>();
 
   return (
-    <div className="relative rounded-[22px] overflow-hidden animate-fade-up lift shadow-[var(--shadow-card)]">
+    <div ref={blocked ? undefined : tiltRef} className={blocked ? 'animate-fade-up' : 'tilt animate-fade-up'}>
+    <div className="relative rounded-[22px] overflow-hidden lift shadow-[var(--shadow-card)]">
       {/* Card face */}
       <div
         className={`relative h-52 p-6 flex flex-col justify-between ${
           blocked ? 'bg-navy-700 grayscale-[0.4]' : 'ocean-panel'
         }`}
       >
+        {!blocked && <div className="holo" aria-hidden />}
         {!blocked && (
           <>
             <div
@@ -61,7 +65,7 @@ function CardVisual({ card, onBlock }: { card: CardItem; onBlock: (card: CardIte
           </span>
         </div>
         <div className="relative">
-          <p className="tabular text-white text-[19px] font-medium tracking-[0.22em]">
+          <p className="tabular whitespace-nowrap text-white text-[19px] font-medium tracking-[0.22em]">
             •••• •••• •••• {card.last_four}
           </p>
           <div className="flex items-end justify-between mt-3">
@@ -88,12 +92,13 @@ function CardVisual({ card, onBlock }: { card: CardItem; onBlock: (card: CardIte
           </p>
         )}
         {!blocked && (
-          <Button variant="danger" size="sm" onClick={() => onBlock(card)}>
+          <Button variant="danger" size="sm" className="shrink-0 whitespace-nowrap" onClick={() => onBlock(card)}>
             <ShieldBan className="w-3.5 h-3.5" />
             Block card
           </Button>
         )}
       </div>
+    </div>
     </div>
   );
 }
@@ -136,7 +141,7 @@ export default function CardsPage() {
       )}
 
       {cards.loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 max-w-4xl">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,340px),1fr))] gap-6 max-w-5xl">
           {[0, 1].map((i) => (
             <Skeleton key={i} className="h-72 rounded-2xl" />
           ))}
@@ -152,7 +157,7 @@ export default function CardsPage() {
           />
         </Card>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 max-w-4xl">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,340px),1fr))] gap-6 max-w-5xl">
           {(cards.data ?? []).map((card) => (
             <CardVisual key={card.id} card={card} onBlock={setConfirmCard} />
           ))}

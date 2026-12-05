@@ -187,3 +187,68 @@ Measured with `scripts/perf/measure_latency.py`, p50 in ms, local backend.
 * **Streaming** responses were not implemented (see §5).
 * **Screen-reader testing** was not done with VoiceOver; the checks were structural (ARIA roles, labels, focus order).
 * **The pre-existing failing test** `test_manifests_match_reality` needs the PaySim archive and was not changed.
+
+## 8. Revision 2 — more natural glass, more graphics and motion
+
+Feedback was that the glass looked artificial and that the site needed more graphics and animation.
+
+**Why the first glass looked fake, and what changed** (`globals.css`, the materials section):
+
+| Before | Now |
+|---|---|
+| Milky white fill at 62 % (dark 58 %) | Mostly clear: 40 % fill, with blur 18 px, saturation 185 % and a slight brightness lift on what is behind |
+| Flat 1 px white border, the same on every edge | A gradient rim of light: brightest top-left where the light enters, fading out, with a faint reflection bottom-right (masked ring that follows the corner radius) |
+| Glossy band over the top 38 % | Removed. Thickness now comes from a soft inner edge glow and a darker inner base, plus a contact shadow |
+| Perfectly flat digital surface | Fine static grain (one cached SVG noise tile, overlay blend) |
+| A shine sweeping across the Ask button every 9 s | Plays only on hover |
+| Pale, almost uniform backdrop, so there was nothing to refract | Four slowly drifting aurora light pools (radial gradients moved with `transform` only, no blur filter) and a faint depth grid near the top |
+
+**New graphics**
+
+* **KPI sparklines** on the dashboard (income, expenses, cumulative net), drawn from the real 30-day daily series. The line draws, the area fades in, then the end point appears.
+* **Dashboard hero:** light particles rising through the scene, and pulse rings on the live data node and the trend end.
+* **Empty states:** a glass tile floating inside slowly turning orbits (Help Desk, Notifications, Documents and others).
+* **Page emblems:** a halo that blooms once when a page opens.
+* **Bank cards:** 3D pointer tilt (up to ±7°) with an iridescent sheen that follows the pointer.
+
+**New motion**
+
+* **Route changes** use the browser View Transitions API (React `<ViewTransition>`): the old page settles out and the new one rises in. The sidebar and toolbar stay live. Browsers without the API keep the CSS page-enter.
+* **Cards rise into place as they scroll into view.** This is a scroll-driven CSS animation (`animation-timeline: view()`) with no JavaScript; cards already on screen show immediately.
+* **List rows** cascade in on first load: transactions, notifications, tickets, recent activity.
+* **Small touches:**
+  * nav icons tilt on hover
+  * the bell rings once when there are unread notifications
+  * light glides across primary buttons on hover
+  * the chart hover dot pops in
+* `fade-up` now animates the separate `translate` property, so it no longer overrides hover lift or tilt, which use `transform`.
+
+**Fixes found along the way**
+
+* **Bank card layout:** the card number and "Block card" button wrapped at three cards per row. The grid now sizes columns at 340 px minimum.
+* **Predictions loading:**
+  * It said "Training forecast models on your transaction history…", but nothing is trained at load: the registered GRU is applied. It now says "Running the forecast model…".
+  * Its skeleton now mirrors the loaded layout, so the page no longer jumps. Layout shift fell from 0.056 to 0.009.
+
+**Checks after revision 2**
+
+* lint clean; production build passes; 0 console errors on every page in light and dark
+* reduced motion: 38 animated elements checked, 0 running
+* reduced transparency: 0 blurred glass elements; grain and pointer light are off
+* no horizontal overflow at 360, 375 or 768 px
+* ⌘K palette and mobile drawer work; navigation runs through the View Transitions API
+
+Performance, same harness as §6 (production build, median of 3), revision 1 → revision 2:
+
+| Page | LCP (ms) | Long tasks | CLS |
+|---|---|---|---|
+| Dashboard | 204 → 76 | 0 → 0 | 0 → 0.006 |
+| Analytics | 120 → 68 | 0 → 0 | 0 → 0 |
+| Predictions | 96 → 84 | 0 → 0 | 0 → 0.009 (after the skeleton fix) |
+| Intelligence Lab | 88 → 84 | 0 → 0 | 0 → 0 |
+| Transactions | 76 → 84 | 0 → 0 | 0 → 0 |
+| Assistant | 76 → 124 | 0 → 0 | 0 → 0 |
+
+* **JS:** 402,968 → 405,639 bytes gzipped (+2.7 KB).
+* **Dashboard LCP** fell because the page-enter animation no longer delays the hero; route changes are animated by view transitions instead.
+* **The aurora** animates continuously but only through `transform`, on the compositor, so it adds no long tasks. It pauses when the tab is hidden and is off under reduced motion or reduced transparency.

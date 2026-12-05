@@ -36,7 +36,7 @@ import { Badge, Button, Card, CardHeader, Skeleton, Stat } from '@/components/ui
 import { EmptyState, ErrorState, PageHeader } from '@/components/states';
 import { CHART_COLORS, ChartTooltip, axisProps, gridProps, useChartMotion } from '@/components/charts';
 import { AiOrb, AnimatedNumber, Reveal } from '@/components/glass';
-import { FinancialHeroArt } from '@/components/graphics';
+import { FinancialHeroArt, Sparkline } from '@/components/graphics';
 
 interface SummaryData {
   currency: string;
@@ -284,6 +284,7 @@ export default function DashboardPage() {
             tone: 'positive' as const,
             icon: <TrendingUp className="w-4 h-4" />,
             sub: 'Money in across all accounts',
+            spark: <Sparkline values={dailySeries.map((d) => d.income)} tone="positive" className="w-full h-full" label="Daily income, last 30 days" />,
           },
           {
             label: 'Expenses · 30 days',
@@ -291,6 +292,7 @@ export default function DashboardPage() {
             tone: 'negative' as const,
             icon: <TrendingDown className="w-4 h-4" />,
             sub: 'Money out across all accounts',
+            spark: <Sparkline values={dailySeries.map((d) => d.expenses)} tone="negative" className="w-full h-full" label="Daily expenses, last 30 days" />,
           },
           {
             label: 'Net cash flow · 30 days',
@@ -298,6 +300,14 @@ export default function DashboardPage() {
             tone: netFlow >= 0 ? ('positive' as const) : ('negative' as const),
             icon: <ArrowLeftRight className="w-4 h-4" />,
             sub: netFlow >= 0 ? 'Inflow exceeded outflow' : 'Outflow exceeded inflow',
+            spark: (
+              <Sparkline
+                values={dailySeries.reduce<number[]>((acc, d) => [...acc, (acc.at(-1) ?? 0) + d.net], [])}
+                tone={netFlow >= 0 ? 'positive' : 'negative'}
+                className="w-full h-full"
+                label="Cumulative net cash flow, last 30 days"
+              />
+            ),
           },
           {
             label: 'Cash runway',
@@ -310,10 +320,11 @@ export default function DashboardPage() {
             tone: runwayTone === 'negative' ? ('negative' as const) : ('neutral' as const),
             icon: <CalendarClock className="w-4 h-4" />,
             sub: runwayMonths !== null ? 'At the current burn rate' : 'Needs more expense history',
+            spark: null as React.ReactNode,
           },
         ].map((k, i) => (
-          <div key={k.label} className={`animate-fade-up stagger-${i + 1}`}>
-            <Stat label={k.label} value={k.value} tone={k.tone} icon={k.icon} sub={k.sub} />
+          <div key={k.label} className={`animate-fade-up stagger-${i + 1} h-full`}>
+            <Stat label={k.label} value={k.value} tone={k.tone} icon={k.icon} sub={k.sub} spark={k.spark} className="h-full" />
           </div>
         ))}
       </div>

@@ -74,7 +74,7 @@ function AccountCard({ account }: { account: Account }) {
           ) : (recent.data ?? []).length === 0 ? (
             <p className="p-5 text-[13px] text-ink-500 text-center">No activity recorded yet.</p>
           ) : (
-            <div className="divide-y divide-ink-950/[0.05]">
+            <div className="list-stagger divide-y divide-ink-950/[0.05]">
               {(recent.data ?? []).map((t) => (
                 <div key={t.id} className="flex items-center justify-between gap-3 px-5 py-3">
                   <div className="min-w-0">

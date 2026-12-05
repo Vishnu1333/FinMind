@@ -322,7 +322,7 @@ export default function ModelExplorer({ models }: { models: ExplorerModel[] }) {
 
   return (
     <div className="rounded-[18px] bg-surface border border-line shadow-[var(--shadow-card)] overflow-hidden">
-      <div className="glass-tinted glass-specular !rounded-none !border-0 !border-b !border-line !shadow-none px-5 py-3">
+      <div className="glass-tinted glass-flat !rounded-none !border-0 !border-b !border-line !shadow-none px-5 py-3">
         <div role="tablist" aria-label="Model architectures" className="flex flex-wrap gap-1.5">
           {ARCHITECTURES.map((a) => (
             <button

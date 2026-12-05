@@ -23,7 +23,7 @@ export function Card({
   return (
     <div
       className={cn(
-        'rounded-[18px] bg-surface border border-line shadow-[var(--shadow-card)]',
+        'scroll-rise rounded-[18px] bg-surface border border-line shadow-[var(--shadow-card)]',
         hover && 'lift',
         className,
       )}
@@ -64,7 +64,7 @@ type ButtonSize = 'sm' | 'md';
 
 const buttonVariants: Record<ButtonVariant, string> = {
   primary:
-    'bg-primary-600 text-on-primary hover:bg-primary-700 shadow-[var(--shadow-primary)] bg-[linear-gradient(180deg,rgba(255,255,255,0.16),transparent)]',
+    'btn-shine bg-primary-600 text-on-primary hover:bg-primary-700 shadow-[var(--shadow-primary)] bg-[linear-gradient(180deg,rgba(255,255,255,0.16),transparent)]',
   secondary:
     'bg-surface text-ink-800 border border-line hover:bg-surface-soft hover:border-primary-500/35',
   ghost: 'text-ink-600 hover:bg-surface-soft hover:text-ink-900',
@@ -329,7 +329,7 @@ export function Modal({
         tabIndex={-1}
         className="relative w-full max-w-md rounded-[22px] bg-surface border border-line shadow-[var(--shadow-pop)] animate-dialog overflow-hidden outline-none"
       >
-        <div className="glass-tinted glass-specular !border-0 !border-b !border-line px-6 py-4 !shadow-none !rounded-none">
+        <div className="glass-tinted glass-flat !border-0 !border-b !border-line px-6 py-4 !shadow-none !rounded-none">
           <h3 className="text-[17px] font-semibold text-ink-950">{title}</h3>
         </div>
         <div className="px-6 pt-4 pb-6">
@@ -364,6 +364,7 @@ export function Stat({
   tone = 'neutral',
   icon,
   className,
+  spark,
 }: {
   label: string;
   value: React.ReactNode;
@@ -371,6 +372,8 @@ export function Stat({
   tone?: 'neutral' | 'positive' | 'negative' | 'primary';
   icon?: React.ReactNode;
   className?: string;
+  /** Optional small trend drawn under the value (pass real series only). */
+  spark?: React.ReactNode;
 }) {
   const toneText =
     tone === 'positive'
@@ -396,6 +399,7 @@ export function Stat({
         {value}
       </div>
       {sub && <div className="text-[12.5px] text-ink-500 mt-1">{sub}</div>}
+      {spark && <div className="mt-3 -mx-1 h-9">{spark}</div>}
     </Card>
   );
 }

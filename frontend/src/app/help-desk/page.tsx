@@ -177,7 +177,7 @@ export default function HelpDeskPage() {
             description="If something looks wrong — a transaction, a card, a document — raise a ticket and the team will investigate."
           />
         ) : (
-          <div className="divide-y divide-ink-950/[0.05]">
+          <div className="list-stagger divide-y divide-ink-950/[0.05]">
             {items.map((t) => (
               <div key={t.id} className="px-6 py-4">
                 <div className="flex items-start justify-between gap-4">

@@ -109,7 +109,7 @@ export default function NotificationsPage() {
             description="Account alerts and security notices will appear here."
           />
         ) : (
-          <div className="divide-y divide-ink-950/[0.05]">
+          <div className="list-stagger divide-y divide-ink-950/[0.05]">
             {items.map((n) => (
               <div
                 key={n.id}

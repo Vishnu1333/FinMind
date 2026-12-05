@@ -174,7 +174,7 @@ export default function TransactionsPage() {
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-ink-950/[0.05]">
+                <tbody className="list-stagger divide-y divide-ink-950/[0.05]">
                   {rows.map((t) => (
                     <tr key={t.id} className="hover:bg-ink-50/40 transition-colors">
                       <td className="px-6 py-3.5 text-[13px] text-ink-500 whitespace-nowrap">
