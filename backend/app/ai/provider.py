@@ -32,6 +32,11 @@ class AIConnectionError(AIProviderError):
     pass
 
 
+class AIQuotaError(AIProviderError):
+    """Raised when every candidate model's quota is exhausted (HTTP 429)."""
+    pass
+
+
 class AIResponseFormatError(AIProviderError):
     """Raised when provider returns an unparseable or malformed response."""
     pass

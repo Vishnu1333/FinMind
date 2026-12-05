@@ -13,7 +13,7 @@ FinMind brings financial data management, analytics, machine-learning insights, 
 - **Forecasting:** generate predictive insights from historical financial data.
 - **Anomaly detection:** identify potentially unusual transactions or patterns.
 - **Analytics dashboard:** view financial summaries and indicators.
-- **AI financial assistant:** interact with financial information using natural-language questions.
+- **AI financial assistant:** interact with financial information using natural-language questions, by text or voice (English and Telugu, including Gemini Live two-way voice), and ask about photos of invoices, receipts, statements and charts. Values read from photos stay unverified until you confirm them. See `docs/MULTIMODAL_ASSISTANT_REPORT.md`.
 - **Document intelligence:** support workflows involving financial documents.
 - **Intelligence Lab:** an in-app page (`/intelligence-lab`) that explains the six datasets, the model registry, the training pipeline, measured results and known limitations, read live from `data/manifests`, `data/reports` and `data/models/registry.json`.
 - **Light, dark and system themes:** switch from the header or Settings → Appearance; the choice is remembered and applied before first paint.
@@ -107,6 +107,13 @@ The frontend uses the Ocean Glass design: translucent glass for navigation and c
 
 * What changed, accessibility, and before/after measurements: `docs/OCEAN_GLASS_REDESIGN_REPORT.md`
 * Screenshots of every page: `docs/screenshots/ocean-glass/`
+
+## Voice and photos
+
+FinMind AI accepts voice (dictation, voice conversation, and Gemini Live when `GEMINI_LIVE_ENABLED=true`) and photos (upload, drag-and-drop, camera, Search with Photo). The Gemini key stays on the server; Live voice uses single-use tokens issued by the backend. Privacy mode never sends audio or images to the cloud.
+
+* Setup variables, architecture, tests and measurements: `docs/MULTIMODAL_ASSISTANT_REPORT.md`
+* Screenshots: `docs/screenshots/multimodal/`
 
 ## Data and Model Assets
 

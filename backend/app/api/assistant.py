@@ -16,6 +16,9 @@ logger = logging.getLogger("finmind.assistant")
 class ChatRequest(pydantic.BaseModel):
     message: str = pydantic.Field(..., min_length=1, max_length=2000)
     privacy_sensitive: bool = False
+    # "voice" when the message is a speech transcript. Voice can never confirm
+    # an irreversible action (see AssistantOrchestrator.handle).
+    input_mode: str = pydantic.Field("text", pattern="^(text|voice)$")
 
 
 class StepResult(pydantic.BaseModel):
@@ -73,6 +76,7 @@ def chat_with_assistant(
             user=current_user,
             message=request.message,
             privacy_sensitive=request.privacy_sensitive,
+            input_mode=request.input_mode,
         )
     except Exception:
         logger.exception("assistant request failed")

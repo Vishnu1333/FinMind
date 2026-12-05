@@ -153,6 +153,7 @@ class AssistantOrchestrator:
         message: str,
         privacy_sensitive: bool = False,
         conversation_id: Optional[int] = None,
+        input_mode: str = "text",
     ) -> Dict:
         business_id = user.business_id
         if not business_id:
@@ -205,6 +206,18 @@ class AssistantOrchestrator:
 
         # --- Confirmation flow for pending card blocks -------------------------
         if primary == I.CONFIRM:
+            if input_mode == "voice":
+                # A spoken "confirm" is never enough for an irreversible action:
+                # speech can be misheard or picked up from the room. The pending
+                # block stays open for the on-screen Confirm button.
+                return self._persisted(
+                    user, conversation_id, message,
+                    self._refusal(
+                        "For your safety, card blocks can't be confirmed by voice. "
+                        "Press the Confirm button on screen, or type “confirm”.",
+                        intents_out,
+                    ),
+                )
             return self._handle_confirm(user, business_id, message, privacy, conversation_id)
         if primary == I.CANCEL:
             cancel_pending_for_user(user.id)

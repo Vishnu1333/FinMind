@@ -28,6 +28,7 @@ from .api.help_desk import router as help_desk_router
 from .api.settings import router as settings_router
 from .api.predictions import router as predictions_router
 from .api.intelligence_lab import router as intelligence_lab_router
+from .api.multimodal import router as multimodal_router
 
 _access_log = logging.getLogger("finmind.access")
 
@@ -45,12 +46,14 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Request-ID", "Server-Timing"],
 )
 
 @app.middleware("http")
 async def request_timing(request: Request, call_next):
     """Request id + server timing on every response (no bodies are logged)."""
-    request_id = request.headers.get("x-request-id") or uuid.uuid4().hex[:12]
+    request_id = (request.headers.get("x-request-id") or uuid.uuid4().hex[:12])[:64]
+    request.state.request_id = request_id
     started = time.perf_counter()
     response = await call_next(request)
     elapsed_ms = (time.perf_counter() - started) * 1000
@@ -77,3 +80,4 @@ app.include_router(help_desk_router)
 app.include_router(settings_router)
 app.include_router(predictions_router)
 app.include_router(intelligence_lab_router)
+app.include_router(multimodal_router)

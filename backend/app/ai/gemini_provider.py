@@ -25,6 +25,7 @@ from backend.app.ai.provider import (
     AITimeoutError,
     AIConnectionError,
     AIResponseFormatError,
+    AIQuotaError,
 )
 from backend.app.ai.schemas import ProviderResponse
 
@@ -233,6 +234,75 @@ class GeminiProvider(AIProvider):
             temperature=temperature,
             max_tokens=max_tokens,
         )
+
+    # ------------------------------------------------------------------
+    # Multimodal (image / audio parts) – one reusable entry point used by the
+    # vision and transcription providers. No separate Gemini integration.
+    # ------------------------------------------------------------------
+    def generate_parts(
+        self,
+        parts: list,
+        models: list,
+        system_instruction: Optional[str] = None,
+        response_schema: Optional[dict] = None,
+        temperature: float = 0.0,
+        max_output_tokens: int = 2048,
+        deadline: Optional[float] = None,
+    ) -> Dict[str, Any]:
+        """Send one user turn made of ``parts`` (text and ``inlineData``) and
+        return ``{"text", "model"}``. Models are tried in order; quota (429),
+        capacity (503) and unknown-model (404) errors move to the next model.
+        ``deadline`` (time.monotonic()) bounds the whole call."""
+        body: Dict[str, Any] = {"contents": [{"role": "user", "parts": parts}]}
+        if system_instruction:
+            body["systemInstruction"] = {"parts": [{"text": system_instruction}]}
+        gen: Dict[str, Any] = {"temperature": temperature, "maxOutputTokens": max_output_tokens}
+        if response_schema:
+            gen["responseMimeType"] = "application/json"
+            gen["responseSchema"] = response_schema
+        body["generationConfig"] = gen
+        data = json.dumps(body).encode("utf-8")
+
+        last_error: Optional[Exception] = None
+        quota_exhausted = 0
+        for model in models:
+            timeout = self.timeout
+            if deadline is not None:
+                timeout = min(timeout, deadline - time.monotonic())
+                if timeout <= 0.5:
+                    break
+            req = urllib.request.Request(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                data=data,
+                headers={"Content-Type": "application/json", "x-goog-api-key": self.api_key},
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=timeout) as response:
+                    payload = json.loads(response.read().decode("utf-8"))
+            except urllib.error.HTTPError as exc:
+                last_error = _GeminiHTTPError(exc.code, exc.read().decode("utf-8", errors="replace")[:300])
+                if exc.code == 429:
+                    quota_exhausted += 1
+                if exc.code in (404, 429, 503, 500):
+                    continue
+                raise AIProviderError(f"Gemini API returned HTTP {exc.code}") from exc
+            except (urllib.error.URLError, TimeoutError, socket.timeout) as exc:
+                last_error = exc
+                continue
+            candidates = payload.get("candidates") or []
+            if not candidates:
+                reason = (payload.get("promptFeedback") or {}).get("blockReason", "no candidates")
+                raise AIResponseFormatError(f"Gemini returned no answer ({reason}).")
+            cparts = (candidates[0].get("content") or {}).get("parts") or []
+            text = "".join(p.get("text", "") for p in cparts if "text" in p).strip()
+            if not text:
+                last_error = AIResponseFormatError("Empty response")
+                continue
+            return {"text": text, "model": model}
+        if quota_exhausted and quota_exhausted == len(models):
+            raise AIQuotaError("The Gemini quota for these models is used up for now.")
+        raise AIProviderError(f"Gemini multimodal request failed on all models: {last_error}")
 
     # ------------------------------------------------------------------
     # Agentic function calling (REST) – used by the FinMind assistant loop.

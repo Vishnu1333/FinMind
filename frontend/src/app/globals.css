@@ -870,6 +870,27 @@ html[data-transparency="reduced"] .ocean-backdrop {
   animation: shimmer 1.8s infinite linear;
 }
 
+@keyframes voice-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary-500) 45%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 12px transparent;
+  }
+}
+.voice-pulse {
+  animation: voice-pulse 1.4s infinite ease-out;
+}
+.word-now {
+  background: color-mix(in srgb, var(--primary-500) 22%, transparent);
+  border-radius: 4px;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-500) 22%, transparent);
+}
+.drop-glow {
+  outline: 2px dashed color-mix(in srgb, var(--primary-500) 60%, transparent);
+  outline-offset: 6px;
+  border-radius: 24px;
+}
 .typing-dot {
   animation: typing-dot 1.2s infinite var(--ease-in-out);
 }

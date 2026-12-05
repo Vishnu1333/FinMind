@@ -33,6 +33,7 @@ import { Reveal } from '@/components/glass';
 import {
   ANOMALY_DIAGRAM,
   ASSISTANT_DIAGRAM,
+  MULTIMODAL_DIAGRAM,
   CAVEATS,
   DATASET_MAP_DIAGRAM,
   DATASET_MODELS,
@@ -863,6 +864,7 @@ function Architecture() {
     { title: 'Anomaly path', d: ANOMALY_DIAGRAM, note: 'A model flag is only shown when statistics back it up; extreme outliers and duplicates are reported on their own.' },
     { title: 'Document ingestion', d: DOCUMENT_DIAGRAM, note: 'Failures set the document status to "error" with the reason, so nothing is wrongly marked as processed.' },
     { title: 'Assistant orchestration and privacy', d: ASSISTANT_DIAGRAM, note: 'Privacy and refusal rules run before any model. In privacy mode no cloud provider is called; answers come from the deterministic engine, optionally explained by a local Ollama model when one is running. Hover a node to trace its path.' },
+    { title: 'Voice and photo assistant', d: MULTIMODAL_DIAGRAM, note: 'Live voice streams browser → Gemini with a short-lived token whose prompt and tools are locked by the server; tool calls run in FinMind against the signed-in business only. Recordings and photos pass the privacy gate and validation, are read by a provider, and every figure is checked by backend code. Media is processed in memory and never stored.' },
   ];
   return (
     <div className="space-y-6">

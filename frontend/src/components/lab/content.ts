@@ -274,6 +274,42 @@ export const ASSISTANT_DIAGRAM = {
   ] as DiagramEdge[],
 };
 
+export const MULTIMODAL_DIAGRAM = {
+  w: 940,
+  h: 400,
+  nodes: [
+    { id: 'mic', x: 10, y: 14, w: 150, label: 'Microphone', sub: 'AudioWorklet · 16 kHz PCM', tone: 'neutral' },
+    { id: 'cam', x: 10, y: 150, w: 150, label: 'Photo / camera', sub: 'rotate · crop · EXIF removed', tone: 'neutral' },
+    { id: 'gate', x: 205, y: 150, w: 170, label: 'Privacy gate', sub: 'no cloud when private', tone: 'caution' },
+    { id: 'val', x: 205, y: 282, w: 170, label: 'Media validation', sub: 'size · signature · pixels · rate', tone: 'caution' },
+    { id: 'tok', x: 205, y: 14, w: 170, label: 'Live token', sub: 'single-use, setup locked', tone: 'caution' },
+    { id: 'live', x: 420, y: 14, w: 170, label: 'Gemini Live', sub: 'voice in/out · barge-in', tone: 'accent' },
+    { id: 'stt', x: 420, y: 106, w: 170, label: 'Transcription', sub: 'Gemini · local Whisper', tone: 'accent' },
+    { id: 'vis', x: 420, y: 216, w: 170, label: 'Vision reader', sub: 'Gemini · local Ollama', tone: 'accent' },
+    { id: 'chk', x: 420, y: 326, w: 170, label: 'Backend checks', sub: 'math · injection · masking', tone: 'positive' },
+    { id: 'orch', x: 640, y: 106, w: 160, label: 'Orchestrator', sub: 'voice can’t confirm', tone: 'primary' },
+    { id: 'relay', x: 640, y: 14, w: 160, label: 'Tool relay', sub: 'read-only allowlist', tone: 'primary' },
+    { id: 'srch', x: 640, y: 236, w: 160, label: 'Search with Photo', sub: 'OCR text · own docs', tone: 'primary' },
+    { id: 'db', x: 840, y: 150, w: 90, h: 70, label: 'Verified data', sub: 'by business', tone: 'positive' },
+  ] as DiagramNode[],
+  edges: [
+    { from: 'mic', to: 'tok', label: 'live' },
+    { from: 'tok', to: 'live' },
+    { from: 'live', to: 'relay', label: 'tool call' },
+    { from: 'relay', to: 'db' },
+    { from: 'mic', to: 'gate', label: 'record', dashed: true },
+    { from: 'cam', to: 'gate' },
+    { from: 'gate', to: 'val' },
+    { from: 'val', to: 'stt' },
+    { from: 'val', to: 'vis' },
+    { from: 'stt', to: 'orch', label: 'text' },
+    { from: 'orch', to: 'db' },
+    { from: 'vis', to: 'chk' },
+    { from: 'chk', to: 'srch' },
+    { from: 'srch', to: 'db' },
+  ] as DiagramEdge[],
+};
+
 export const DATASET_MAP_DIAGRAM = {
   w: 900,
   h: 300,
@@ -311,6 +347,9 @@ export const LIMITATIONS: { status: 'live' | 'experimental' | 'not_wired' | 'unv
   { status: 'not_wired', title: 'Credit-risk models', text: 'Stored as artifacts only. FinMind has no live credit-application data, so no page uses them.' },
   { status: 'unverified', title: 'Document question answering', text: 'Upload, extraction, chunking and storage are implemented. Without an embedding API key a hash-based vector is used, which is not semantic, so answer quality depends on keyword matching.' },
   { status: 'unverified', title: 'Two-factor authentication', text: 'The Settings toggle stores a preference only. Sign-in uses email and password with short-lived JWT tokens.' },
+  { status: 'live', title: 'Voice and photo assistant', text: 'English and Telugu voice input (Gemini), Gemini Live two-way voice with interruption, and photo reading for invoices, receipts, statements and charts. Values read from photos stay labelled unverified until the user confirms them, and are never written to records.' },
+  { status: 'unverified', title: 'Search with Photo', text: 'Text-based: the photo is read into fields and matched against the text of the business\'s own documents. No image-embedding model is configured, so it does not compare pictures.' },
+  { status: 'not_wired', title: 'Private voice and photos', text: 'Privacy mode never sends media to the cloud. It needs a local speech model (faster-whisper) and a vision-capable Ollama model; neither is installed on this server, so private voice and photo reading report themselves unavailable.' },
   { status: 'future', title: 'User study', text: 'No SME field trial or user-acceptance test has been run yet.' },
 ];
 
