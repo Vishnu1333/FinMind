@@ -110,4 +110,6 @@ def chat_with_assistant(
         refused=result.get("refused", False),
         actions=result.get("actions", []),
         steps=safe_steps,
+        route=result.get("route"),
+        latency_ms=result.get("latency_ms"),
     )

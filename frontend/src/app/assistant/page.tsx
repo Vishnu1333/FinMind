@@ -1,9 +1,12 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Sparkles, Send, ShieldCheck, User, Bot, ShieldAlert, Check, X } from 'lucide-react';
+import { Send, ShieldCheck, User, ShieldAlert, Check, X, Lock, Cloud, Route } from 'lucide-react';
 import { api, apiErrorMessage } from '@/lib/api';
-import { Button, Badge, Toggle, cn } from '@/components/ui';
+import { ASK_HANDOFF_KEY } from '@/lib/nav';
+import { Button, Badge, Card, Toggle, cn } from '@/components/ui';
+import { AiOrb, useSpecular } from '@/components/glass';
+import RouteDiagram from '@/components/RouteDiagram';
 
 interface Step {
   tool: string;
@@ -54,7 +57,7 @@ function routeLabel(m: Message): string {
     case 'fallback':
       return 'AI unavailable · direct tool report';
     case 'privacy':
-      return 'Privacy mode · no cloud AI';
+      return m.provider === 'ollama' ? 'Privacy mode · local model (Ollama) explained verified data' : 'Privacy mode · no cloud AI';
     case 'policy':
       return 'Policy response';
     default:
@@ -83,7 +86,7 @@ const SUGGESTIONS = [
 
 function StepCard({ step }: { step: Step }) {
   return (
-    <div className="rounded-xl border border-ink-950/[0.07] bg-surface px-4 py-3">
+    <div className="rounded-xl border border-line bg-surface-elevated px-4 py-3 animate-fade-up">
       <div className="flex items-center gap-2 mb-2">
         <span
           className={cn(
@@ -111,11 +114,9 @@ function AssistantBubble({ message, onAction }: { message: Message; onAction: (t
 
   return (
     <div className="flex gap-3 animate-fade-up">
-      <span className="w-8 h-8 rounded-full brand-gradient text-white flex items-center justify-center shrink-0 mt-0.5">
-        <Bot className="w-4 h-4" />
-      </span>
+      <AiOrb size={30} className="mt-0.5" />
       <div className="min-w-0 max-w-[min(680px,90%)] space-y-3">
-        <div className="rounded-2xl rounded-tl-md bg-surface border border-ink-950/[0.07] px-4 py-3 shadow-[var(--shadow-card)]">
+        <div className="rounded-2xl rounded-tl-md bg-surface border border-line px-4 py-3 shadow-[var(--shadow-card)]">
           <p className="text-[13.5px] text-ink-800 leading-relaxed whitespace-pre-wrap">
             {message.content}
           </p>
@@ -157,7 +158,7 @@ function AssistantBubble({ message, onAction }: { message: Message; onAction: (t
           </div>
         )}
 
-        <div className="flex items-center gap-2 text-[10.5px] text-ink-400">
+        <div className="flex flex-wrap items-center gap-2 text-[11px] text-ink-500">
           {message.grounded && (
             <span className="inline-flex items-center gap-1">
               <ShieldCheck className="w-3 h-3" /> Verified data
@@ -192,7 +193,21 @@ export default function AssistantPage() {
   const [isTyping, setIsTyping] = useState(false);
   const [privacy, setPrivacy] = useState(false);
   const [error, setError] = useState('');
+  const [elapsed, setElapsed] = useState(0);
   const endRef = useRef<HTMLDivElement>(null);
+  const dockRef = useSpecular<HTMLFormElement>();
+  const handoffDone = useRef(false);
+
+  // Real elapsed time while a request is in flight (no simulated progress).
+  useEffect(() => {
+    if (!isTyping) return;
+    const start = Date.now();
+    const t = window.setInterval(() => setElapsed((Date.now() - start) / 1000), 100);
+    return () => {
+      window.clearInterval(t);
+      setElapsed(0);
+    };
+  }, [isTyping]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -254,124 +269,167 @@ export default function AssistantPage() {
     void send(text);
   };
 
+  // A question handed over from the ⌘K palette is sent once on arrival.
+  useEffect(() => {
+    if (handoffDone.current) return;
+    handoffDone.current = true;
+    let q: string | null = null;
+    try {
+      q = sessionStorage.getItem(ASK_HANDOFF_KEY);
+      sessionStorage.removeItem(ASK_HANDOFF_KEY);
+    } catch {
+      /* storage unavailable */
+    }
+    if (q) void send(q);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount
+  }, []);
+
+  const lastReply = [...messages].reverse().find((m) => m.role === 'assistant' && m.route);
+  const routeInfo = isTyping
+    ? { pending: true, privacy }
+    : { route: lastReply?.route, provider: lastReply?.provider, privacy };
+
   const showSuggestions =
     messages.filter((m) => m.role === 'user').length === 0 && !isTyping;
 
   return (
-    <div className="flex flex-col h-[calc(100vh-11rem)] min-h-[520px] animate-fade-up">
-      {/* Header card */}
-      <div className="rounded-2xl bg-navy-900 px-6 py-5 mb-4 relative overflow-hidden">
-        <div
-          className="hero-glow absolute -top-16 -right-10 w-56 h-56 rounded-full opacity-40 blur-3xl"
-          aria-hidden
-        />
-        <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2.5">
-              <Sparkles className="w-5 h-5 text-primary-400" />
-              <h1 className="text-[18px] font-semibold text-white tracking-tight">FinMind AI</h1>
+    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px] animate-fade-up">
+      <div className="flex flex-col h-[calc(100vh-10.5rem)] min-h-[540px] min-w-0">
+        {/* Header */}
+        <div className="ocean-panel rounded-[24px] px-5 sm:px-6 py-5 mb-4 relative overflow-hidden shadow-[var(--shadow-pop)]">
+          <div className="hero-glow absolute -top-16 -right-10 w-64 h-64 rounded-full opacity-40 blur-3xl" aria-hidden />
+          <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5">
+              <AiOrb size={42} active={isTyping} />
+              <div>
+                <h1 className="text-[19px] font-semibold text-white tracking-tight">FinMind AI</h1>
+                <p className="text-[12.5px] text-[#c9d7e7] mt-0.5">
+                  Verified backend tools first. Language models only explain verified results.
+                </p>
+              </div>
             </div>
-            <p className="text-[12.5px] text-ink-300 mt-1">
-              Deterministic tools, real data, transparent evidence. Every answer is grounded.
-            </p>
-          </div>
-          <div className="rounded-xl bg-white/[0.06] border border-white/[0.08] px-4 py-3 sm:w-72">
-            <Toggle
-              checked={privacy}
-              onChange={setPrivacy}
-              label="Privacy mode"
-              description={
-                privacy
-                  ? 'Local-model only — never sent to the cloud.'
-                  : 'Cloud AI allowed with local fallback.'
-              }
-            />
+            <div className="rounded-2xl bg-white/[0.08] border border-white/[0.14] px-4 py-3 sm:w-[300px] [&_*]:!text-white [&_.text-ink-500]:!text-[#c9d7e7]">
+              <Toggle
+                checked={privacy}
+                onChange={setPrivacy}
+                label="Privacy mode"
+                description={
+                  privacy
+                    ? 'Never sent to a cloud provider. Local model only, if one is running.'
+                    : 'Cloud AI (Gemini) may explain verified data.'
+                }
+              />
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* Messages */}
-      <div className="flex-1 overflow-y-auto space-y-5 px-1 pb-4">
-        {showSuggestions && (
-          <div className="flex flex-wrap gap-2 pt-1">
-            {SUGGESTIONS.map((s) => (
-              <button
-                key={s}
-                onClick={() => void send(s)}
-                className="focus-ring rounded-full border border-ink-950/10 bg-surface px-3.5 py-1.5 text-[12.5px] text-ink-600 hover:border-primary-500/40 hover:text-primary-600 transition-colors"
-              >
-                {s}
-              </button>
-            ))}
-          </div>
-        )}
+        {/* Messages */}
+        <div className="flex-1 overflow-y-auto space-y-5 px-1 pb-4" aria-live="polite">
+          {showSuggestions && (
+            <div className="flex flex-wrap gap-2 pt-1">
+              {SUGGESTIONS.map((s, i) => (
+                <button
+                  key={s}
+                  onClick={() => void send(s)}
+                  className={cn(
+                    'press focus-ring glass glass-specular rounded-full px-3.5 py-1.5 text-[12.5px] text-ink-700 hover:text-primary-600 animate-fade-up',
+                    `stagger-${Math.min(i + 1, 6)}`,
+                  )}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          )}
 
-        {messages.map((message) =>
-          message.role === 'user' ? (
-            <div key={message.id} className="flex gap-3 justify-end animate-fade-up">
-              <div className="max-w-[min(560px,85%)] rounded-2xl rounded-tr-md bg-primary-600 text-white px-4 py-3">
-                <p className="text-[13.5px] leading-relaxed">{message.content}</p>
+          {messages.map((message) =>
+            message.role === 'user' ? (
+              <div key={message.id} className="flex gap-3 justify-end animate-fade-up">
+                <div className="max-w-[min(560px,85%)] rounded-2xl rounded-tr-md bg-primary-600 text-on-primary px-4 py-3 shadow-[var(--shadow-primary)]">
+                  <p className="text-[13.5px] leading-relaxed">{message.content}</p>
+                </div>
+                <span className="w-8 h-8 rounded-full bg-surface-soft text-primary-600 flex items-center justify-center shrink-0 mt-0.5">
+                  <User className="w-4 h-4" />
+                </span>
               </div>
-              <span className="w-8 h-8 rounded-full bg-ink-200 text-ink-600 flex items-center justify-center shrink-0 mt-0.5">
-                <User className="w-4 h-4" />
-              </span>
-            </div>
-          ) : (
-            <AssistantBubble
-              key={message.id}
-              message={message}
-              onAction={(text) => handleAction(message.id, text)}
-            />
-          ),
-        )}
+            ) : (
+              <AssistantBubble key={message.id} message={message} onAction={(text) => handleAction(message.id, text)} />
+            ),
+          )}
 
-        {isTyping && (
-          <div className="flex gap-3 animate-fade-in">
-            <span className="w-8 h-8 rounded-full brand-gradient text-white flex items-center justify-center shrink-0 mt-0.5">
-              <Bot className="w-4 h-4" />
-            </span>
-            <div className="bg-surface border border-ink-950/[0.07] rounded-2xl rounded-tl-md px-4 py-3.5 shadow-[var(--shadow-card)] flex items-center gap-1.5">
-              <span className="typing-dot w-1.5 h-1.5 rounded-full bg-primary-500" />
-              <span className="typing-dot w-1.5 h-1.5 rounded-full bg-primary-500" />
-              <span className="typing-dot w-1.5 h-1.5 rounded-full bg-primary-500" />
+          {isTyping && (
+            <div className="flex gap-3 animate-fade-in">
+              <AiOrb size={30} active className="mt-0.5" />
+              <div className="glass glass-specular rounded-2xl rounded-tl-md px-4 py-3 flex items-center gap-3">
+                <span className="flex items-center gap-1.5">
+                  <span className="typing-dot w-1.5 h-1.5 rounded-full bg-primary-500" />
+                  <span className="typing-dot w-1.5 h-1.5 rounded-full bg-primary-500" />
+                  <span className="typing-dot w-1.5 h-1.5 rounded-full bg-primary-500" />
+                </span>
+                <span className="text-[12px] text-ink-500 tabular">
+                  {privacy ? 'Working locally' : 'Checking your data'} · {elapsed.toFixed(1)} s
+                </span>
+              </div>
             </div>
-          </div>
-        )}
-        <div ref={endRef} />
+          )}
+          <div ref={endRef} />
+        </div>
+
+        {error && <p className="text-[12.5px] text-negative-600 mb-2">{error}</p>}
+
+        {/* Glass command dock */}
+        <form
+          ref={dockRef}
+          onSubmit={(e) => {
+            e.preventDefault();
+            void send(input);
+          }}
+          className="glass glass-strong glass-specular glass-pointer rounded-[22px] p-2 flex items-center gap-2"
+        >
+          <span className="pl-2 text-ink-400" aria-hidden>
+            {privacy ? <Lock className="w-4 h-4" /> : <Cloud className="w-4 h-4" />}
+          </span>
+          <input
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            aria-label="Message FinMind AI"
+            placeholder={privacy ? 'Ask privately — no cloud provider is used…' : 'Ask about your finances, documents, cards…'}
+            className="flex-1 bg-transparent px-1.5 py-2 text-[14px] text-ink-950 placeholder:text-ink-400 outline-none"
+            disabled={isTyping}
+          />
+          {privacy && (
+            <Badge tone="primary" className="hidden sm:inline-flex">
+              <ShieldCheck className="w-3 h-3" /> Private
+            </Badge>
+          )}
+          <Button type="submit" disabled={!input.trim() || isTyping} aria-label="Send" className="rounded-[16px]">
+            <Send className="w-4 h-4" />
+          </Button>
+        </form>
       </div>
 
-      {error && (
-        <p className="text-[12.5px] text-negative-600 mb-2">{error}</p>
-      )}
-
-      {/* Composer */}
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void send(input);
-        }}
-        className="rounded-2xl border border-ink-950/[0.08] bg-surface p-2.5 shadow-[var(--shadow-card)] flex items-center gap-2"
-      >
-        <input
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder={
-            privacy
-              ? 'Ask anything — processed privately on the local model…'
-              : 'Ask about your finances, documents, cards…'
-          }
-          className="flex-1 bg-transparent px-3 py-2 text-[14px] text-ink-900 placeholder:text-ink-400 outline-none"
-          disabled={isTyping}
-        />
-        {privacy && (
-          <Badge tone="ink" className="hidden sm:inline-flex">
-            <ShieldCheck className="w-3 h-3" /> Private
-          </Badge>
-        )}
-        <Button type="submit" disabled={!input.trim() || isTyping} aria-label="Send">
-          <Send className="w-4 h-4" />
-        </Button>
-      </form>
+      {/* Routing panel — driven by real reply metadata */}
+      <aside className="hidden xl:block">
+        <Card className="p-5 sticky top-24">
+          <div className="flex items-center gap-2">
+            <Route className="w-4 h-4 text-primary-600" />
+            <h2 className="text-[14px] font-semibold text-ink-950">How this answer was routed</h2>
+          </div>
+          <p className="text-[12px] text-ink-500 mt-1 leading-relaxed">
+            {isTyping
+              ? 'Privacy gate and intent resolver run first; the rest of the path appears when the server replies.'
+              : lastReply
+                ? `${routeLabel(lastReply)}${typeof lastReply.latencyMs === 'number' ? ` · ${(lastReply.latencyMs / 1000).toFixed(2)} s on the server` : ''}.`
+                : 'Ask a question to see the path your request takes.'}
+          </p>
+          <RouteDiagram info={routeInfo} className="mt-3" />
+          <ul className="mt-3 space-y-1.5 text-[11.5px] text-ink-500">
+            <li>• Simple look-ups are answered by backend tools without a language model.</li>
+            <li>• Privacy mode never calls Gemini; a local Ollama model is used only if it is running.</li>
+            <li>• The business is always taken from your login, never from the message.</li>
+          </ul>
+        </Card>
+      </aside>
     </div>
   );
 }

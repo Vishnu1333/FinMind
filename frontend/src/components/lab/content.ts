@@ -321,3 +321,76 @@ export const CAVEATS = [
   'PaySim and ULB have very different fraud rates. Do not compare their scores as if the class balance were the same.',
   'Gemini and Ollama are inference providers only. They were not trained on these six datasets.',
 ];
+
+// ---------------------------------------------------------------------------
+// Separate pipelines per workflow (datasets are never merged across workflows)
+// ---------------------------------------------------------------------------
+export const WORKFLOW_PIPELINES: {
+  id: Workflow;
+  title: string;
+  tone: 'primary' | 'caution' | 'accent';
+  outcome: string;
+  steps: { label: string; detail: string }[];
+}[] = [
+  {
+    id: 'forecasting',
+    title: 'Forecasting',
+    tone: 'primary',
+    outcome: 'GRU selected and served live by the forecast service.',
+    steps: [
+      { label: 'Collect', detail: 'Online Retail + Sample Superstore' },
+      { label: 'Clean', detail: 'daily revenue; gaps filled with 0' },
+      { label: 'Features', detail: '14-day windows, z-score on train' },
+      { label: 'Split', detail: 'chronological 70/15/15' },
+      { label: 'Train', detail: 'RNN · LSTM · GRU · AR(14)' },
+      { label: 'Validate', detail: 'early stopping on validation' },
+      { label: 'Evaluate', detail: '30-day recursive scaled MAE' },
+      { label: 'Registry', detail: 'checksum-verified artifact' },
+      { label: 'Inference', detail: 'your business history in' },
+    ],
+  },
+  {
+    id: 'fraud',
+    title: 'Fraud / anomaly',
+    tone: 'caution',
+    outcome: 'Isolation Forest (PaySim) served live with statistical evidence; supervised models experimental.',
+    steps: [
+      { label: 'Collect', detail: 'PaySim and ULB, separately' },
+      { label: 'Clean', detail: 'leaky balance fields dropped' },
+      { label: 'Features', detail: 'log amount, cyclic time / V1–V28' },
+      { label: 'Split', detail: 'chronological by step / Time' },
+      { label: 'Train', detail: 'IForest · HistGB · LogReg' },
+      { label: 'Validate', detail: 'threshold tuned on validation' },
+      { label: 'Evaluate', detail: 'PR-AUC on held-out test' },
+      { label: 'Registry', detail: 'artifacts + audit flags' },
+      { label: 'Inference', detail: 'IForest + evidence rules' },
+    ],
+  },
+  {
+    id: 'credit_risk',
+    title: 'Credit risk',
+    tone: 'accent',
+    outcome: 'Artifacts only — no live API scores credit risk.',
+    steps: [
+      { label: 'Collect', detail: 'UCI Default and German Credit' },
+      { label: 'Clean', detail: 'encode categoricals' },
+      { label: 'Features', detail: 'scaled on train only' },
+      { label: 'Split', detail: 'stratified 70/15/15, seed 42' },
+      { label: 'Train', detail: 'HistGB · LogReg' },
+      { label: 'Validate', detail: 'model choice on validation' },
+      { label: 'Evaluate', detail: 'PR-AUC · ROC-AUC on test' },
+      { label: 'Registry', detail: 'artifact stored' },
+      { label: 'Inference', detail: 'not served' },
+    ],
+  },
+];
+
+/** Which registry models were trained/evaluated on each dataset. */
+export const DATASET_MODELS: Record<string, string[]> = {
+  online_retail: ['finmind_gru', 'finmind_lstm', 'finmind_rnn', 'finmind_ar14', 'finmind_ma7', 'finmind_naive'],
+  superstore: ['finmind_gru', 'finmind_lstm', 'finmind_rnn', 'finmind_ar14', 'finmind_ma7', 'finmind_naive'],
+  paysim: ['finmind_anomaly', 'finmind_fraud_paysim'],
+  ulb: ['finmind_fraud_ulb', 'finmind_fraud_ulb_hgb', 'finmind_fraud_ulb_iforest'],
+  uci_default: ['finmind_risk_credit'],
+  german_credit: ['finmind_risk_german'],
+};

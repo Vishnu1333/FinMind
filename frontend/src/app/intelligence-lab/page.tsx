@@ -28,11 +28,15 @@ import { Badge, Card, CardHeader, Tabs, cn } from '@/components/ui';
 import { ErrorState, PageHeader, PageSkeleton } from '@/components/states';
 import { CHART_COLORS, ChartTooltip, axisProps, gridProps } from '@/components/charts';
 import FlowDiagram from '@/components/lab/FlowDiagram';
+import ModelExplorer from '@/components/lab/ModelExplorer';
+import { Reveal } from '@/components/glass';
 import {
   ANOMALY_DIAGRAM,
   ASSISTANT_DIAGRAM,
   CAVEATS,
   DATASET_MAP_DIAGRAM,
+  DATASET_MODELS,
+  WORKFLOW_PIPELINES,
   DATASET_TEXT,
   DOCUMENT_DIAGRAM,
   FORECAST_DIAGRAM,
@@ -220,7 +224,7 @@ export default function IntelligenceLabPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
+      <PageHeader icon={<FlaskConical className="w-5 h-5" />} eyebrow="Project · research"
         title="Intelligence Lab"
         subtitle="How FinMind's models were built: the six public datasets, every model family, training protocol, results and limitations."
       />
@@ -296,7 +300,7 @@ function Overview({ data }: { data: Summary }) {
 
       <Section icon={<Network className="w-4.5 h-4.5" />} title="System architecture">
         <Card className="p-4 sm:p-6 overflow-x-auto">
-          <FlowDiagram title="FinMind system architecture" nodes={SYSTEM_DIAGRAM.nodes} edges={SYSTEM_DIAGRAM.edges} width={SYSTEM_DIAGRAM.w} height={SYSTEM_DIAGRAM.h} className="min-w-[640px]" />
+          <FlowDiagram interactive title="FinMind system architecture" nodes={SYSTEM_DIAGRAM.nodes} edges={SYSTEM_DIAGRAM.edges} width={SYSTEM_DIAGRAM.w} height={SYSTEM_DIAGRAM.h} className="min-w-[640px]" />
         </Card>
       </Section>
 
@@ -337,6 +341,7 @@ function ModelTable({ models }: { models: Model[] }) {
 /* ------------------------------- Datasets -------------------------------- */
 
 function Datasets({ data }: { data: Summary }) {
+  const models = data.models;
   return (
     <>
       <Card className="p-4 flex items-start gap-3 bg-primary-50/60 border-primary-500/25">
@@ -421,6 +426,59 @@ function Datasets({ data }: { data: Summary }) {
                 </div>
               )}
 
+              {Object.entries(d.transformation_decisions ?? {}).some(([, v]) => typeof v === 'number') && (
+                <details className="mt-3 group rounded-xl border border-line/70 bg-surface-soft/40 px-3 py-2">
+                  <summary className="cursor-pointer text-[12.5px] font-semibold text-ink-900 list-none flex items-center justify-between">
+                    Cleaning record (from the manifest)
+                    <span className="text-ink-400 transition-transform group-open:rotate-180">⌄</span>
+                  </summary>
+                  <dl className="mt-2 grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-[12px]">
+                    {Object.entries(d.transformation_decisions)
+                      .filter(([, v]) => typeof v === 'number')
+                      .slice(0, 10)
+                      .map(([k, v]) => (
+                        <div key={k} className="contents">
+                          <dt className="text-ink-600">{humanKey(k)}</dt>
+                          <dd className="tabular text-right text-ink-900">{fmtInt(v as number)}</dd>
+                        </div>
+                      ))}
+                  </dl>
+                </details>
+              )}
+
+              {(DATASET_MODELS[d.id] ?? []).length > 0 && (
+                <div className="mt-3">
+                  <p className="text-[12.5px] font-semibold text-ink-900">Training purpose &amp; evaluation</p>
+                  <p className="text-[12px] text-ink-600 mt-0.5">
+                    {d.task ? humanKey(d.task) : WORKFLOW_LABEL[d.workflow]} — target: {d.target ?? '—'}
+                  </p>
+                  <ul className="mt-1.5 space-y-1">
+                    {(DATASET_MODELS[d.id] ?? [])
+                      .map((id) => models.find((m) => m.id === id))
+                      .filter((m): m is Model => !!m)
+                      .map((m) => {
+                        const rec = (m.metrics as Record<string, RegMetrics>).pooled_recursive_30d_scaled;
+                        const cls = m.metrics as ClassMetrics;
+                        return (
+                          <li key={m.id} className="flex items-center justify-between gap-2 text-[11.5px]">
+                            <span className="text-ink-700 truncate">
+                              {m.model_type} <ServingBadge state={m.serving.state} />
+                            </span>
+                            <span className="tabular text-ink-500 shrink-0">
+                              {rec
+                                ? `scaled MAE ${fmt3(rec.mae)}`
+                                : `PR-AUC ${fmt3(cls.pr_auc)} · ROC-AUC ${fmt3(cls.roc_auc)}`}
+                            </span>
+                          </li>
+                        );
+                      })}
+                  </ul>
+                  {d.workflow === 'forecasting' && (
+                    <p className="text-[11px] text-ink-400 mt-1">Forecasting metrics are pooled over both retail series.</p>
+                  )}
+                </div>
+              )}
+
               {d.features_preview.length > 0 && (
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {d.features_preview.slice(0, 8).map((f) => (
@@ -461,6 +519,8 @@ function Models({ data }: { data: Summary }) {
   const byId = useMemo(() => Object.fromEntries(data.models.map((m) => [m.id, m])), [data.models]);
   return (
     <>
+      <ModelExplorer models={data.models as unknown as Parameters<typeof ModelExplorer>[0]['models']} />
+      <h3 className="text-[15px] font-semibold text-ink-950 pt-2">Model families and registry entries</h3>
       <div className="grid lg:grid-cols-2 gap-4">
         {MODEL_FAMILIES.map((f, i) => {
           const entries = f.registryIds.map((id) => byId[id]).filter(Boolean) as Model[];
@@ -546,6 +606,43 @@ function Training({ data }: { data: Summary }) {
         <PipelineStrip />
       </Section>
 
+      <div className="space-y-4">
+        {WORKFLOW_PIPELINES.map((w, wi) => (
+          <Reveal key={w.id} delay={wi * 80}>
+            <Card className="p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-[15px] font-semibold text-ink-950">{w.title} pipeline</h3>
+                <span className="text-[12px] text-ink-500">{w.outcome}</span>
+              </div>
+              <ol className="mt-4 grid grid-cols-3 sm:grid-cols-5 xl:grid-cols-9 gap-2">
+                {w.steps.map((st, i) => (
+                  <li
+                    key={st.label}
+                    className={cn(
+                      'relative rounded-xl border px-2.5 py-2 animate-fade-up',
+                      `stagger-${Math.min(i + 1, 6)}`,
+                      w.tone === 'primary'
+                        ? 'border-primary-500/25 bg-primary-50/50'
+                        : w.tone === 'caution'
+                          ? 'border-caution-500/25 bg-caution-50/50'
+                          : 'border-accent-600/25 bg-surface-soft/60',
+                    )}
+                  >
+                    <p className="text-[10.5px] font-semibold uppercase tracking-wide text-ink-500">
+                      {i + 1}. {st.label}
+                    </p>
+                    <p className="text-[11.5px] text-ink-800 leading-snug mt-0.5">{st.detail}</p>
+                  </li>
+                ))}
+              </ol>
+              <div className="mt-3 h-1 rounded-full bg-ink-100 overflow-hidden" aria-hidden>
+                <div className="h-full w-full grow-x brand-gradient" style={{ animationDuration: '1.4s' }} />
+              </div>
+            </Card>
+          </Reveal>
+        ))}
+      </div>
+
       <div className="grid xl:grid-cols-3 gap-4">
         <Card className="p-5">
           <CardHeader className="px-0 pt-0" title="Forecasting protocol" subtitle="Online Retail + Sample Superstore" />
@@ -606,9 +703,9 @@ function Training({ data }: { data: Summary }) {
         </Card>
       </div>
 
-      <Section icon={<Network className="w-4.5 h-4.5" />} title="Dataset-to-model mapping">
+      <Section icon={<Network className="w-4.5 h-4.5" />} title="Dataset-to-model mapping" subtitle="Hover or focus (Tab) a dataset, workflow or model to trace its path. The six datasets are never combined into one model.">
         <Card className="p-4 sm:p-6 overflow-x-auto">
-          <FlowDiagram title="Which dataset trains which model" nodes={DATASET_MAP_DIAGRAM.nodes} edges={DATASET_MAP_DIAGRAM.edges} width={DATASET_MAP_DIAGRAM.w} height={DATASET_MAP_DIAGRAM.h} className="min-w-[640px]" />
+          <FlowDiagram interactive title="Which dataset trains which model" nodes={DATASET_MAP_DIAGRAM.nodes} edges={DATASET_MAP_DIAGRAM.edges} width={DATASET_MAP_DIAGRAM.w} height={DATASET_MAP_DIAGRAM.h} className="min-w-[640px]" />
         </Card>
       </Section>
     </>
@@ -765,14 +862,14 @@ function Architecture() {
     { title: 'Forecast inference path', d: FORECAST_DIAGRAM, note: 'The registered GRU is loaded once per process and checksum-verified. Forecasts use the business\'s own history.' },
     { title: 'Anomaly path', d: ANOMALY_DIAGRAM, note: 'A model flag is only shown when statistics back it up; extreme outliers and duplicates are reported on their own.' },
     { title: 'Document ingestion', d: DOCUMENT_DIAGRAM, note: 'Failures set the document status to "error" with the reason, so nothing is wrongly marked as processed.' },
-    { title: 'Assistant orchestration and privacy', d: ASSISTANT_DIAGRAM, note: 'Privacy and refusal rules run before any model. In privacy mode no cloud provider is called; answers come from the deterministic engine.' },
+    { title: 'Assistant orchestration and privacy', d: ASSISTANT_DIAGRAM, note: 'Privacy and refusal rules run before any model. In privacy mode no cloud provider is called; answers come from the deterministic engine, optionally explained by a local Ollama model when one is running. Hover a node to trace its path.' },
   ];
   return (
     <div className="space-y-6">
       {diagrams.map(({ title, d, note }) => (
         <Card key={title} className="p-5 overflow-x-auto">
           <CardHeader className="px-0 pt-0" title={title} subtitle={note} />
-          <FlowDiagram title={title} nodes={d.nodes} edges={d.edges} width={d.w} height={d.h} className="min-w-[640px]" />
+          <FlowDiagram interactive title={title} nodes={d.nodes} edges={d.edges} width={d.w} height={d.h} className="min-w-[640px]" />
         </Card>
       ))}
     </div>

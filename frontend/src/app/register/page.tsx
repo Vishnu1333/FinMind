@@ -1,5 +1,7 @@
 'use client';
 
+import { OceanBackdrop } from '@/components/graphics';
+
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -64,14 +66,15 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-6 py-16 bg-canvas">
-      <div className="w-full max-w-[420px] animate-fade-up">
+    <div className="relative min-h-screen flex items-center justify-center px-6 py-16 bg-canvas">
+      <OceanBackdrop />
+      <div className="glass glass-strong glass-specular relative w-full max-w-[460px] rounded-[26px] p-8 sm:p-10 animate-dialog">
         <div className="flex items-center gap-2.5 mb-10">
           <span className="w-9 h-9 rounded-xl brand-gradient flex items-center justify-center">
             <Sparkles className="w-4.5 h-4.5 text-white" />
           </span>
           <span className="text-lg font-semibold tracking-tight text-ink-950">
-            FIN<span className="text-primary-600">MIND</span>
+            Fin<span className="text-primary-600">Mind</span>
           </span>
         </div>
 

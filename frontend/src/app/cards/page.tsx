@@ -1,7 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { CreditCard, ShieldCheck, ShieldBan, Sparkles } from 'lucide-react';
+import {
+  CreditCard,
+  ShieldCheck,
+  ShieldBan,
+  Sparkles,
+} from 'lucide-react';
 import { useApi } from '@/hooks/useApi';
 import { api, apiErrorMessage } from '@/lib/api';
 import { Card, Button, Modal, Skeleton } from '@/components/ui';
@@ -17,13 +22,11 @@ function CardVisual({ card, onBlock }: { card: CardItem; onBlock: (card: CardIte
   const blocked = card.status === 'blocked';
 
   return (
-    <div className="relative rounded-2xl overflow-hidden animate-fade-up">
+    <div className="relative rounded-[22px] overflow-hidden animate-fade-up lift shadow-[var(--shadow-card)]">
       {/* Card face */}
       <div
         className={`relative h-52 p-6 flex flex-col justify-between ${
-          blocked
-            ? 'bg-navy-700'
-            : 'bg-navy-900'
+          blocked ? 'bg-navy-700 grayscale-[0.4]' : 'ocean-panel'
         }`}
       >
         {!blocked && (
@@ -37,6 +40,12 @@ function CardVisual({ card, onBlock }: { card: CardItem; onBlock: (card: CardIte
               aria-hidden
             />
           </>
+        )}
+        {!blocked && (
+          <div
+            aria-hidden
+            className="absolute inset-0 pointer-events-none bg-[linear-gradient(120deg,rgba(255,255,255,0.16)_0%,transparent_32%,transparent_68%,rgba(255,255,255,0.06)_100%)]"
+          />
         )}
         <div className="relative flex items-start justify-between">
           <span className="flex items-center gap-2 text-white/90">
@@ -115,7 +124,7 @@ export default function CardsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
+      <PageHeader icon={<CreditCard className="w-5 h-5" />} eyebrow="Banking"
         title="Cards"
         subtitle="Your business's virtual cards. Blocking is immediate and permanent."
       />

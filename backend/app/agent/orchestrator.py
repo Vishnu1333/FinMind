@@ -34,6 +34,7 @@ from . import intents as I
 from . import tools
 from .responder import compose_response
 from .gemini_agent import run_gemini_agent, _step_from_result, MAX_HISTORY_MESSAGES
+from .local_explainer import explain_locally
 
 logger = logging.getLogger(__name__)
 
@@ -267,6 +268,13 @@ class AssistantOrchestrator:
             )
 
         result = self._execute(user, business_id, resolved, privacy, message)
+        # Privacy mode + a reasoning question: a local model (Ollama) may
+        # explain the verified results. It is never a cloud provider, and if
+        # Ollama is absent the deterministic report stands unchanged.
+        if privacy and not direct and result.get("steps") and not result.get("refused"):
+            local_text = explain_locally(message, result["steps"])
+            if local_text:
+                result = {**result, "response": local_text, "provider": "ollama"}
         return self._persisted(user, conversation_id, message, result)
 
     # ------------------------------------------------------------------
@@ -527,7 +535,7 @@ class AssistantOrchestrator:
             grounded = grounded and all(step.get("kind") != "EVIDENCE" or step.get("grounded", True) for step in steps)
         composed = compose_response(
             message, steps, privacy_sensitive=privacy, intro=intro, grounded=grounded,
-            llm_explain_enabled=False,
+            llm_explain_enabled=False, route=getattr(self, "_route", None),
         )
         return {
             "response": composed["response"],

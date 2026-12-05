@@ -96,6 +96,7 @@ def compose_response(
     intro: Optional[str] = None,
     grounded: bool = True,
     llm_explain_enabled: bool = True,
+    route: Optional[str] = None,
 ) -> Dict:
     deterministic = _deterministic_answer(step_results, intro)
     llm_text = (
@@ -117,6 +118,8 @@ def compose_response(
             "Note: privacy mode is on, so this answer was produced entirely on-device "
             "from your verified data — no cloud AI was used."
         )
+    elif route == "direct":
+        note = "Answered directly from your verified data — no language model was needed."
     else:
         note = (
             "Note: the natural-language layer is offline (no AI language provider is reachable), "

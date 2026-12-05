@@ -2,7 +2,11 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ShieldAlert, Search, Cpu } from 'lucide-react';
+import {
+  ShieldAlert,
+  Search,
+  Cpu,
+} from 'lucide-react';
 import { useApi } from '@/hooks/useApi';
 import { api, apiErrorMessage } from '@/lib/api';
 import { formatMYR, formatDate } from '@/lib/format';
@@ -81,9 +85,9 @@ export default function AnomaliesPage() {
   if (anomalies.loading) {
     return (
       <div className="space-y-6">
-        <PageHeader
+        <PageHeader icon={<ShieldAlert className="w-5 h-5" />} eyebrow="Financial intelligence"
           title="Anomalies"
-          subtitle="Unusual activity detected by an isolation-forest model trained on your own history."
+          subtitle="Isolation Forest (trained on public PaySim data) plus statistical evidence from your own history. A flag is a prompt to review, not proof of fraud."
         />
         <div className="space-y-3">
           {[0, 1, 2].map((i) => (
@@ -120,10 +124,10 @@ export default function AnomaliesPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
+      <PageHeader icon={<ShieldAlert className="w-5 h-5" />} eyebrow="Financial intelligence"
         title="Anomalies"
-        subtitle="Unusual activity detected by an isolation-forest model trained on your own history."
-        actions={<Badge tone="neutral">Model trained on {data.model?.trained_on} transactions</Badge>}
+        subtitle="Isolation Forest (trained on public PaySim data) plus statistical evidence from your own history. A flag is a prompt to review, not proof of fraud."
+        actions={<Badge tone="neutral">Isolation Forest · trained on public PaySim data</Badge>}
       />
 
       {flags.length === 0 ? (
@@ -137,8 +141,19 @@ export default function AnomaliesPage() {
       ) : (
         <div className="space-y-3 animate-fade-up">
           {flags.map((a, i) => (
-            <Card key={a.transaction_id} hover className={cn(i < 5 && `animate-fade-up stagger-${Math.min(i + 1, 5)}`)}>
-              <div className="p-5 flex flex-col sm:flex-row gap-4">
+            <Card
+              key={a.transaction_id}
+              hover
+              className={cn('relative overflow-hidden', i < 5 && `animate-fade-up stagger-${Math.min(i + 1, 5)}`, i < 3 && 'animate-ring-once')}
+            >
+              <span
+                aria-hidden
+                className={cn(
+                  'absolute left-0 top-0 bottom-0 w-1',
+                  a.reasons.some((r) => reasonTone(r) === 'negative') ? 'bg-negative-500' : 'bg-caution-500',
+                )}
+              />
+              <div className="p-5 pl-6 flex flex-col sm:flex-row gap-4">
                 <div className="sm:w-40 shrink-0">
                   <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-400">
                     {formatDate(a.date)}

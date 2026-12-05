@@ -1,5 +1,7 @@
 'use client';
 
+import { useReducedMotion } from '@/components/glass';
+
 /**
  * Chart colours are CSS variables (see globals.css), so every Recharts series,
  * grid line and axis label follows the active light/dark theme.
@@ -27,13 +29,27 @@ export const gridProps = {
   vertical: false,
 };
 
+/**
+ * Shared Recharts entry animation: lines draw and bars/arcs grow once on
+ * mount (Recharts does not replay on hover), and nothing animates under
+ * prefers-reduced-motion.
+ */
+export function useChartMotion(duration = 900) {
+  const reduced = useReducedMotion();
+  return {
+    isAnimationActive: !reduced,
+    animationDuration: duration,
+    animationEasing: 'ease-out' as const,
+  };
+}
+
 interface TooltipEntry {
   name?: string | number;
   value?: string | number;
   color?: string;
 }
 
-/** Consistent white-card tooltip for every chart. */
+/** Compact glass tooltip with strong text contrast, used by every chart. */
 export function ChartTooltip({
   active,
   payload,
@@ -47,7 +63,7 @@ export function ChartTooltip({
 }) {
   if (!active || !payload || payload.length === 0) return null;
   return (
-    <div className="rounded-xl bg-surface border border-line shadow-[var(--shadow-pop)] px-3.5 py-2.5">
+    <div className="glass glass-strong rounded-2xl px-3.5 py-2.5 min-w-[140px]">
       {label !== undefined && (
         <p className="text-[11px] font-semibold text-ink-400 uppercase tracking-wide mb-1.5">
           {label}

@@ -101,6 +101,13 @@ FINMIND_TOKEN=<jwt> python3 scripts/perf/measure_latency.py --runs 15 --llm-runs
 
 See `docs/UI_AI_REFRESH_REPORT.md` for the before/after numbers and what changed.
 
+## Interface: Ocean Glass
+
+The frontend uses the Ocean Glass design: translucent glass for navigation and controls, solid surfaces for financial data, and motion that respects reduced-motion and reduced-transparency settings. Light, Dark and System themes are available in Settings. Press ⌘K / Ctrl+K anywhere to jump to a page or ask FinMind AI.
+
+* What changed, accessibility, and before/after measurements: `docs/OCEAN_GLASS_REDESIGN_REPORT.md`
+* Screenshots of every page: `docs/screenshots/ocean-glass/`
+
 ## Data and Model Assets
 
 Large raw datasets, generated outputs, local virtual environments, dependency folders, and secrets should be stored outside Git where appropriate. Follow the repository's `.gitignore` rules and the data instructions in the project documentation.

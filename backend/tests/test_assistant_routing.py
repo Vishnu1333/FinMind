@@ -204,3 +204,113 @@ def test_gemini_request_body_accepts_decimal_tool_results():
     encoded = json.loads(json.dumps(body, default=_json_default))
     assert encoded["functionResponse"]["response"]["data"]["balance"] == 1234.5
     assert encoded["functionResponse"]["response"]["data"]["at"] == "2026-12-01T09:30:00"
+
+
+class TestPrivacyLocalModel:
+    """Privacy mode may use a local Ollama model, never Gemini."""
+
+    def test_privacy_reasoning_uses_local_model_when_available(self, session, provisioned, gemini_calls, monkeypatch):
+        seen = {}
+
+        def fake_local(message, steps):
+            seen["steps"] = steps
+            return "Local explanation of the verified figures."
+
+        monkeypatch.setattr(orch_mod, "explain_locally", fake_local)
+        result = AssistantOrchestrator(session).handle(
+            provisioned, "Why did my expenses change this month?", privacy_sensitive=True)
+        assert gemini_calls == []
+        assert result["route"] == "privacy"
+        assert result["provider"] == "ollama"
+        assert result["response"] == "Local explanation of the verified figures."
+        assert seen["steps"], "the local model only sees verified tool steps"
+
+    def test_privacy_without_ollama_keeps_tool_report(self, session, provisioned, gemini_calls, monkeypatch):
+        from backend.app.agent import local_explainer as le
+
+        monkeypatch.setattr(le, "ollama_reachable", lambda: False)
+        t0 = time.perf_counter()
+        result = AssistantOrchestrator(session).handle(
+            provisioned, "Why did my expenses change this month?", privacy_sensitive=True)
+        assert gemini_calls == []
+        assert result["provider"] == "deterministic"
+        assert result["route"] == "privacy"
+        assert time.perf_counter() - t0 < 5
+
+    def test_privacy_simple_lookup_skips_local_model(self, session, provisioned, gemini_calls, monkeypatch):
+        monkeypatch.setattr(orch_mod, "explain_locally", lambda *a: pytest.fail("local model called for a look-up"))
+        result = AssistantOrchestrator(session).handle(
+            provisioned, "What is my current account balance?", privacy_sensitive=True)
+        assert result["provider"] == "deterministic"
+
+    def test_local_explainer_failure_returns_none(self):
+        from backend.app.agent.local_explainer import explain_locally
+
+        class Broken:
+            def generate(self, **kw):
+                raise TimeoutError("slow")
+
+        steps = [{"kind": "DATA", "text_lines": ["Balance RM 10.00"]}]
+        assert explain_locally("why?", steps, provider=Broken()) is None
+
+    def test_local_explainer_has_no_cloud_path(self):
+        import inspect
+        from backend.app.agent import local_explainer
+
+        src = inspect.getsource(local_explainer)
+        assert "gemini" not in src.lower().replace("never to gemini", "").replace("fall back to gemini", "")
+
+
+class TestUploadValidation:
+    @pytest.fixture()
+    def client(self, session, provisioned):
+        from fastapi.testclient import TestClient
+        from backend.app.main import app
+        from backend.app import db as database
+        from backend.app.dependencies import get_current_user
+
+        def _db():
+            yield session
+
+        app.dependency_overrides[database.get_db] = _db
+        app.dependency_overrides[get_current_user] = lambda: provisioned
+        try:
+            yield TestClient(app)
+        finally:
+            app.dependency_overrides.clear()
+
+    def test_unsupported_type_is_415_and_creates_no_document(self, client, session, provisioned):
+        before = session.query(models.Document).filter(models.Document.business_id == provisioned.business_id).count()
+        resp = client.post("/documents/upload", files={"file": ("notes.docx", b"hello", "application/octet-stream")})
+        assert resp.status_code == 415
+        after = session.query(models.Document).filter(models.Document.business_id == provisioned.business_id).count()
+        assert after == before
+
+    def test_oversized_file_is_413(self, client):
+        big = b"a" * (5 * 1024 * 1024 + 1)
+        resp = client.post("/documents/upload", files={"file": ("big.txt", big, "text/plain")})
+        assert resp.status_code == 413
+
+
+class TestChatApiContract:
+    def test_chat_response_includes_route_and_latency(self, session, provisioned, gemini_calls):
+        from fastapi.testclient import TestClient
+        from backend.app.main import app
+        from backend.app import db as database
+        from backend.app.dependencies import get_current_user
+
+        def _db():
+            yield session
+
+        app.dependency_overrides[database.get_db] = _db
+        app.dependency_overrides[get_current_user] = lambda: provisioned
+        try:
+            resp = TestClient(app).post("/assistant/chat", json={"message": "What is my current account balance?"})
+        finally:
+            app.dependency_overrides.clear()
+        assert resp.status_code == 200, resp.text
+        body = resp.json()
+        assert body["route"] == "direct"
+        assert isinstance(body["latency_ms"], int)
+        assert "no language model was needed" in body["response"]
+        assert "offline" not in body["response"]

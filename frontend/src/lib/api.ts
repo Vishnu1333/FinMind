@@ -54,6 +54,46 @@ async function handleResponse<T>(response: Response): Promise<T> {
   return data as T;
 }
 
+/**
+ * multipart upload with real byte progress (fetch cannot report upload
+ * progress). Errors are raised as ApiError with the server's detail message.
+ */
+export function uploadWithProgress<T>(
+  endpoint: string,
+  form: FormData,
+  onProgress: (fraction: number) => void,
+): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${BASE_URL}${endpoint}`);
+    const token = typeof window !== 'undefined' ? window.localStorage.getItem('finmind_token') : null;
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress(e.loaded / e.total);
+    };
+    xhr.upload.onload = () => onProgress(1);
+    xhr.onload = () => {
+      let data: unknown = xhr.responseText;
+      try {
+        data = JSON.parse(xhr.responseText);
+      } catch {
+        /* non-JSON body */
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(data as T);
+        return;
+      }
+      const detail =
+        data && typeof data === 'object' && 'detail' in data
+          ? String((data as { detail: unknown }).detail)
+          : xhr.statusText || 'Upload failed';
+      reject(new ApiError(xhr.status, detail));
+    };
+    xhr.onerror = () => reject(new ApiError(0, 'Network error during upload'));
+    xhr.send(form);
+  });
+}
+
 export const api = {
   getToken: () => {
     if (typeof window !== 'undefined') {

@@ -1,6 +1,9 @@
 'use client';
 
-import { BookOpen } from 'lucide-react';
+import {
+  BookOpen,
+  FileSearch,
+} from 'lucide-react';
 import { Card } from '@/components/ui';
 import { PageHeader } from '@/components/states';
 import KnowledgeSearch from '@/components/KnowledgeSearch';
@@ -8,8 +11,8 @@ import KnowledgeSearch from '@/components/KnowledgeSearch';
 export default function KnowledgePage() {
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Knowledge Search"
+      <PageHeader icon={<FileSearch className="w-5 h-5" />} eyebrow="Knowledge & AI"
+        title="Ask Documents"
         subtitle="Retrieval-augmented answers grounded strictly in your uploaded documents, with cited evidence."
       />
       <Card className="p-6 animate-fade-up">

@@ -2,6 +2,7 @@
 
 import { RefreshCw } from 'lucide-react';
 import { Button, Card, Skeleton, cn } from './ui';
+import { PageEmblem } from './graphics';
 
 /** Full-page loading skeleton for data pages. */
 export function PageSkeleton({ rows = 3 }: { rows?: number }) {
@@ -44,7 +45,7 @@ export function EmptyState({
 }) {
   return (
     <div className={cn('flex flex-col items-center justify-center text-center py-14 px-6', className)}>
-      <div className="w-14 h-14 rounded-2xl bg-ink-50 text-ink-400 flex items-center justify-center mb-4">
+      <div className="glass-tinted glass-specular w-14 h-14 rounded-2xl text-primary-600 flex items-center justify-center mb-4">
         {icon}
       </div>
       <h3 className="text-[15px] font-semibold text-ink-900">{title}</h3>
@@ -83,23 +84,33 @@ export function ErrorState({
   );
 }
 
-/** Standard page header used by every page. */
+/** Standard page header used by every page (optional glass emblem + eyebrow). */
 export function PageHeader({
   title,
   subtitle,
   actions,
+  icon,
+  eyebrow,
 }: {
   title: string;
   subtitle?: string;
   actions?: React.ReactNode;
+  icon?: React.ReactNode;
+  eyebrow?: string;
 }) {
   return (
-    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-      <div>
-        <h1 className="text-[22px] font-semibold tracking-tight text-ink-950">{title}</h1>
-        {subtitle && <p className="text-[13.5px] text-ink-500 mt-1">{subtitle}</p>}
+    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 animate-fade-up">
+      <div className="flex items-center gap-3.5 min-w-0">
+        {icon && <PageEmblem>{icon}</PageEmblem>}
+        <div className="min-w-0">
+          {eyebrow && (
+            <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-primary-600 mb-0.5">{eyebrow}</p>
+          )}
+          <h1 className="text-[24px] font-semibold tracking-tight text-ink-950 leading-tight">{title}</h1>
+          {subtitle && <p className="text-[13.5px] text-ink-500 mt-1 text-balance">{subtitle}</p>}
+        </div>
       </div>
-      {actions && <div className="flex items-center gap-2">{actions}</div>}
+      {actions && <div className="flex items-center gap-2 flex-wrap">{actions}</div>}
     </div>
   );
 }

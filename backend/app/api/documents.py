@@ -37,6 +37,21 @@ async def upload_document(
     doc_service = DocumentService(db, current_user.business_id)
     content = await file.read()
 
+    # Reject unsupported or oversized files before a document row is created,
+    # so a bad upload is a clear 4xx instead of a failed "error" document.
+    from ..documents.extraction.extraction_service import (
+        MAX_FILE_SIZE_BYTES,
+        _validate_filename,
+    )
+    try:
+        _validate_filename(file.filename or "")
+    except ValueError:
+        raise HTTPException(status_code=415, detail="Unsupported file type. Upload a PDF or .txt file.")
+    if len(content) > MAX_FILE_SIZE_BYTES:
+        raise HTTPException(status_code=413, detail="File is larger than the 5 MB limit.")
+    if not content:
+        raise HTTPException(status_code=400, detail="The file is empty.")
+
     try:
         doc = doc_service.create_document(filename=file.filename, content=content, source=source)
     except ValueError as e:

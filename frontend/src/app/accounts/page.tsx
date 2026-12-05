@@ -1,8 +1,13 @@
 'use client';
 
 import { useState } from 'react';
-import { Wallet, Landmark, ChevronDown } from 'lucide-react';
+import {
+  Wallet,
+  Landmark,
+  ChevronDown,
+} from 'lucide-react';
 import { useApi } from '@/hooks/useApi';
+import { AnimatedNumber } from '@/components/glass';
 import { apiErrorMessage } from '@/lib/api';
 import { formatMYR, formatDate } from '@/lib/format';
 import { Card, Badge, Skeleton, cn } from '@/components/ui';
@@ -37,7 +42,7 @@ function AccountCard({ account }: { account: Account }) {
         aria-expanded={open}
       >
         <div className="flex items-start justify-between gap-3">
-          <span className="w-11 h-11 rounded-xl brand-gradient text-white flex items-center justify-center">
+          <span className="w-11 h-11 rounded-[14px] brand-gradient text-white flex items-center justify-center shadow-[0_6px_16px_-4px_rgba(40,120,232,0.5),inset_0_1px_0_rgba(255,255,255,0.4)]">
             {account.name.toLowerCase().includes('saving') ? (
               <Landmark className="w-5 h-5" />
             ) : (
@@ -47,8 +52,8 @@ function AccountCard({ account }: { account: Account }) {
           <Badge tone="neutral">Account #{account.id}</Badge>
         </div>
         <p className="mt-5 text-[15px] font-semibold text-ink-950">{account.name}</p>
-        <p className="tabular text-[28px] font-semibold tracking-tight text-ink-950 mt-1.5">
-          {formatMYR(account.balance)}
+        <p className="text-[28px] font-semibold tracking-tight text-ink-950 mt-1.5">
+          <AnimatedNumber value={parseFloat(String(account.balance))} format={(n) => formatMYR(n)} />
         </p>
         <p className="text-[12px] text-ink-500 mt-1">Open since {formatDate(account.created_at)}</p>
         <span className="mt-4 inline-flex items-center gap-1 text-[12.5px] font-medium text-primary-600">
@@ -101,7 +106,7 @@ export default function AccountsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
+      <PageHeader icon={<Wallet className="w-5 h-5" />} eyebrow="Banking"
         title="Accounts"
         subtitle="Your business bank accounts and their current balances."
       />
@@ -125,9 +130,11 @@ export default function AccountsPage() {
           />
         </Card>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 animate-fade-up">
-          {(accounts.data ?? []).map((account) => (
-            <AccountCard key={account.id} account={account} />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          {(accounts.data ?? []).map((account, i) => (
+            <div key={account.id} className={`animate-fade-up stagger-${Math.min(i + 1, 6)}`}>
+              <AccountCard account={account} />
+            </div>
           ))}
         </div>
       )}

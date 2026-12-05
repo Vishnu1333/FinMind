@@ -1,5 +1,7 @@
 'use client';
 
+import { FinancialHeroArt, OceanBackdrop } from '@/components/graphics';
+
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -61,9 +63,11 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-canvas">
+    <div className="relative min-h-screen flex flex-col lg:flex-row bg-canvas">
+      <OceanBackdrop />
       {/* Brand panel */}
-      <div className="hidden lg:flex w-[46%] bg-navy-900 relative overflow-hidden flex-col justify-between p-12">
+      <div className="hidden lg:flex w-[46%] ocean-panel relative overflow-hidden flex-col justify-between p-12 m-3 rounded-[28px] shadow-[var(--shadow-pop)]">
+        <FinancialHeroArt className="absolute bottom-0 left-0 w-full h-[46%] opacity-80" />
         <div
           className="hero-glow absolute -top-40 -right-40 w-[480px] h-[480px] rounded-full opacity-35 blur-3xl"
           aria-hidden
@@ -84,7 +88,7 @@ export default function LoginPage() {
           <h1 className="text-[34px] leading-[1.15] font-semibold tracking-tight text-white max-w-md text-balance">
             Financial intelligence for your business, in one calm place.
           </h1>
-          <p className="mt-4 text-[15px] text-ink-300 max-w-md leading-relaxed">
+          <p className="mt-4 text-[15px] text-[#c9d7e7] max-w-md leading-relaxed">
             Accounts, transactions, cash-flow forecasting and document intelligence — with an AI
             assistant that answers from your real data.
           </p>
@@ -101,20 +105,20 @@ export default function LoginPage() {
             )}
           </div>
         </div>
-        <p className="relative text-[12px] text-ink-500">
+        <p className="relative text-[12px] text-[#9fb4cd]">
           Simulated banking environment for SME financial intelligence.
         </p>
       </div>
 
       {/* Form panel */}
-      <div className="flex-1 flex items-center justify-center px-6 py-16">
-        <div className="w-full max-w-[400px] animate-fade-up">
+      <div className="relative flex-1 flex items-center justify-center px-6 py-16">
+        <div className="glass glass-strong glass-specular w-full max-w-[440px] rounded-[26px] p-8 sm:p-10 animate-dialog">
           <div className="lg:hidden flex items-center gap-2.5 mb-10">
             <span className="w-9 h-9 rounded-xl brand-gradient flex items-center justify-center">
               <Sparkles className="w-4.5 h-4.5 text-white" />
             </span>
             <span className="text-lg font-semibold tracking-tight text-ink-950">
-              FIN<span className="text-primary-600">MIND</span>
+              Fin<span className="text-primary-600">Mind</span>
             </span>
           </div>
 

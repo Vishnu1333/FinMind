@@ -1,7 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { LifeBuoy, Plus, CheckCircle2 } from 'lucide-react';
+import {
+  LifeBuoy,
+  Plus,
+  CheckCircle2,
+} from 'lucide-react';
 import { useApi } from '@/hooks/useApi';
 import { api, apiErrorMessage } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
@@ -77,7 +81,7 @@ export default function HelpDeskPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
+      <PageHeader icon={<LifeBuoy className="w-5 h-5" />} eyebrow="Support"
         title="Help Desk"
         subtitle="Raise support requests and follow their progress."
         actions={

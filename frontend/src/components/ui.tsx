@@ -1,6 +1,6 @@
 'use client';
 
-import { forwardRef, useLayoutEffect, useRef, useState } from 'react';
+import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 
 export function cn(...classes: (string | false | null | undefined)[]): string {
@@ -23,9 +23,8 @@ export function Card({
   return (
     <div
       className={cn(
-        'rounded-2xl bg-surface border border-line shadow-[var(--shadow-card)]',
-        hover &&
-          'transition-[box-shadow,transform] duration-200 hover:shadow-[var(--shadow-card-hover)] hover:-translate-y-px',
+        'rounded-[18px] bg-surface border border-line shadow-[var(--shadow-card)]',
+        hover && 'lift',
         className,
       )}
     >
@@ -60,17 +59,17 @@ export function CardHeader({
 /* Buttons                                                                     */
 /* -------------------------------------------------------------------------- */
 
-type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
+type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'glass';
 type ButtonSize = 'sm' | 'md';
 
 const buttonVariants: Record<ButtonVariant, string> = {
   primary:
-    'bg-primary-600 text-white hover:bg-primary-700 active:scale-[0.98] shadow-[var(--shadow-primary)]',
+    'bg-primary-600 text-on-primary hover:bg-primary-700 shadow-[var(--shadow-primary)] bg-[linear-gradient(180deg,rgba(255,255,255,0.16),transparent)]',
   secondary:
-    'bg-surface text-ink-800 border border-line hover:bg-surface-soft hover:border-primary-500/30 active:scale-[0.98]',
-  ghost: 'text-ink-600 hover:bg-surface-soft hover:text-ink-900 active:scale-[0.98]',
-  danger:
-    'bg-negative-500 text-white hover:bg-negative-500/90 active:scale-[0.98] shadow-[var(--shadow-primary)]',
+    'bg-surface text-ink-800 border border-line hover:bg-surface-soft hover:border-primary-500/35',
+  ghost: 'text-ink-600 hover:bg-surface-soft hover:text-ink-900',
+  danger: 'bg-negative-500 text-white hover:bg-negative-600 dark:text-[#1a0508]',
+  glass: 'glass glass-specular text-ink-800 hover:text-ink-950',
 };
 
 const buttonSizes: Record<ButtonSize, string> = {
@@ -93,7 +92,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       disabled={disabled || loading}
       className={cn(
-        'focus-ring inline-flex items-center justify-center font-medium transition-[background-color,border-color,color,box-shadow,transform] duration-150 select-none',
+        'press focus-ring inline-flex items-center justify-center font-medium select-none',
         'disabled:opacity-50 disabled:pointer-events-none',
         buttonVariants[variant],
         buttonSizes[size],
@@ -195,13 +194,13 @@ export function Toggle({
         aria-checked={checked}
         onClick={() => onChange(!checked)}
         className={cn(
-          'focus-ring relative w-11 h-6 rounded-full transition-colors shrink-0',
+          'focus-ring relative w-11 h-6 rounded-full transition-colors duration-200 shrink-0',
           checked ? 'bg-primary-600' : 'bg-ink-200',
         )}
       >
         <span
           className={cn(
-            'absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-transform duration-200',
+            'absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-[0_1px_3px_rgba(16,36,61,0.3)] transition-transform duration-300 ease-[var(--ease-spring)]',
             checked && 'translate-x-5',
           )}
         />
@@ -245,12 +244,12 @@ export function Tabs({
     <div
       ref={listRef}
       role="tablist"
-      className={cn('relative flex items-center gap-1 p-1 bg-ink-100/70 rounded-xl w-fit max-w-full overflow-x-auto', className)}
+      className={cn('relative flex items-center gap-1 p-1 bg-ink-100/70 border border-line/60 rounded-[14px] w-fit max-w-full overflow-x-auto', className)}
     >
       {indicator && (
         <span
           aria-hidden
-          className="absolute top-1 bottom-1 rounded-lg bg-surface shadow-sm transition-[transform,width] duration-200 ease-out"
+          className="absolute top-1 bottom-1 rounded-[10px] bg-surface shadow-[0_1px_2px_rgba(16,36,61,0.08),0_4px_12px_rgba(16,36,61,0.08)] transition-[transform,width] duration-[360ms] ease-[var(--ease-spring)]"
           style={{ width: indicator.width, transform: `translateX(${indicator.left - 4}px)`, left: 4 }}
         />
       )}
@@ -262,7 +261,7 @@ export function Tabs({
           aria-selected={active === tab.id}
           onClick={() => onChange(tab.id)}
           className={cn(
-            'focus-ring relative z-10 flex items-center gap-1.5 px-3.5 h-8 rounded-lg text-[13px] font-medium whitespace-nowrap transition-colors duration-150',
+            'press focus-ring relative z-10 flex items-center gap-1.5 px-3.5 h-8 rounded-lg text-[13px] font-medium whitespace-nowrap transition-colors duration-150',
             active === tab.id ? 'text-ink-950' : 'text-ink-500 hover:text-ink-800',
           )}
         >
@@ -291,22 +290,52 @@ export function Modal({
   children: React.ReactNode;
   footer?: React.ReactNode;
 }) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  }, [onClose]);
+
+  // Escape closes; focus moves into the dialog and returns to the trigger.
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.activeElement as HTMLElement | null;
+    panelRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeRef.current();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      previous?.focus?.();
+    };
+  }, [open]);
+
   if (!open) return null;
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-fade-in"
       role="dialog"
       aria-modal="true"
+      aria-label={title}
     >
       <button
         aria-label="Close"
-        className="absolute inset-0 bg-navy-950/50 backdrop-blur-[2px]"
+        className="absolute inset-0 bg-navy-950/40 backdrop-blur-[6px]"
         onClick={onClose}
       />
-      <div className="relative w-full max-w-md rounded-2xl bg-surface shadow-[var(--shadow-pop)] animate-fade-up p-6">
-        <h3 className="text-lg font-semibold text-ink-950">{title}</h3>
-        <div className="mt-3 text-sm text-ink-600 leading-relaxed">{children}</div>
-        {footer && <div className="mt-6 flex justify-end gap-2">{footer}</div>}
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className="relative w-full max-w-md rounded-[22px] bg-surface border border-line shadow-[var(--shadow-pop)] animate-dialog overflow-hidden outline-none"
+      >
+        <div className="glass-tinted glass-specular !border-0 !border-b !border-line px-6 py-4 !shadow-none !rounded-none">
+          <h3 className="text-[17px] font-semibold text-ink-950">{title}</h3>
+        </div>
+        <div className="px-6 pt-4 pb-6">
+          <div className="text-sm text-ink-600 leading-relaxed">{children}</div>
+          {footer && <div className="mt-6 flex justify-end gap-2">{footer}</div>}
+        </div>
       </div>
     </div>
   );
