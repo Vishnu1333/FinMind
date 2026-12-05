@@ -15,6 +15,8 @@ FinMind brings financial data management, analytics, machine-learning insights, 
 - **Analytics dashboard:** view financial summaries and indicators.
 - **AI financial assistant:** interact with financial information using natural-language questions.
 - **Document intelligence:** support workflows involving financial documents.
+- **Intelligence Lab:** an in-app page (`/intelligence-lab`) that explains the six datasets, the model registry, the training pipeline, measured results and known limitations, read live from `data/manifests`, `data/reports` and `data/models/registry.json`.
+- **Light, dark and system themes:** switch from the header or Settings → Appearance; the choice is remembered and applied before first paint.
 
 > The availability of each capability depends on the current implementation and configured services.
 
@@ -88,6 +90,16 @@ Use the scripts defined in `frontend/package.json` to run or build the applicati
 - Provision PostgreSQL (and pgvector if required) separately.
 - Configure the frontend API URL, backend CORS origins, database credentials, and AI provider credentials in the appropriate hosting environment variables.
 - Never put private backend credentials in client-exposed variables.
+
+## Performance check
+
+With the backend running, measure p50/p95 latency for the dashboard endpoints and the assistant:
+
+```bash
+FINMIND_TOKEN=<jwt> python3 scripts/perf/measure_latency.py --runs 15 --llm-runs 5 --out perf.json
+```
+
+See `docs/UI_AI_REFRESH_REPORT.md` for the before/after numbers and what changed.
 
 ## Data and Model Assets
 

@@ -180,7 +180,7 @@ export default function CashFlowPage() {
                   <XAxis dataKey="label" {...axisProps} interval="preserveStartEnd" minTickGap={40} />
                   <YAxis {...axisProps} tickFormatter={(v) => formatMYR(v, true)} width={72} />
                   <Tooltip content={<ChartTooltip formatter={(v) => formatMYR(v)} />} />
-                  <ReferenceLine y={0} stroke="#B4BECE" strokeDasharray="2 4" />
+                  <ReferenceLine y={0} stroke={CHART_COLORS.reference} strokeDasharray="2 4" />
                   <Area
                     type="monotone"
                     dataKey="net"

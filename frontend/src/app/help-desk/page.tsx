@@ -115,7 +115,7 @@ export default function HelpDeskPage() {
                 placeholder="What happened, and what would you like us to do?"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                className="focus-ring w-full rounded-xl border border-ink-950/10 bg-white px-3.5 py-2.5 text-sm text-ink-900 placeholder:text-ink-400 hover:border-ink-950/20 focus:border-primary-500 resize-y"
+                className="focus-ring w-full rounded-xl border border-ink-950/10 bg-surface px-3.5 py-2.5 text-sm text-ink-900 placeholder:text-ink-400 hover:border-ink-950/20 focus:border-primary-500 resize-y"
               />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

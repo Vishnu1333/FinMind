@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import logging
 import os
+import time
 from datetime import datetime
 from typing import Dict, List, Optional
 
@@ -35,6 +36,10 @@ logger = logging.getLogger(__name__)
 MAX_TOOL_ROUNDS = 6
 MAX_HISTORY_MESSAGES = 16
 GEMINI_TIMEOUT_SECONDS = float(os.getenv("GEMINI_TIMEOUT_SECONDS", "12.0"))
+# Upper bound for one whole assistant request through Gemini (all tool rounds,
+# retries and fallback models). When it is exceeded the orchestrator answers
+# from the deterministic engine instead of keeping the user waiting.
+GEMINI_AGENT_DEADLINE_SECONDS = float(os.getenv("GEMINI_AGENT_DEADLINE_SECONDS", "20.0"))
 
 
 def _today_line() -> str:
@@ -132,12 +137,14 @@ def run_gemini_agent(
 
     steps: List[dict] = []
     rounds = 0
+    deadline = time.monotonic() + GEMINI_AGENT_DEADLINE_SECONDS
     try:
         while True:
             response = provider.chat_turn(
                 contents=contents,
                 system_instruction=system_instruction,
                 tools=tools.TOOL_DECLARATIONS,
+                deadline=deadline,
             )
             calls = response["function_calls"]
 
@@ -163,6 +170,7 @@ def run_gemini_agent(
                     contents=contents,
                     system_instruction=system_instruction,
                     tools=None,
+                    deadline=deadline,
                 )
                 text = response["text"]
                 if not text:

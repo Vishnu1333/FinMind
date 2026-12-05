@@ -188,7 +188,7 @@ export default function PredictionsPage() {
                   <XAxis dataKey="label" {...axisProps} interval="preserveStartEnd" minTickGap={44} />
                   <YAxis {...axisProps} tickFormatter={(v) => formatMYR(v, true)} width={72} />
                   <Tooltip content={<ChartTooltip formatter={(v) => formatMYR(v)} />} />
-                  <ReferenceLine y={0} stroke="#B4BECE" strokeDasharray="2 4" />
+                  <ReferenceLine y={0} stroke={CHART_COLORS.reference} strokeDasharray="2 4" />
                   <Area
                     type="monotone"
                     dataKey="Actual"
@@ -249,7 +249,7 @@ export default function PredictionsPage() {
                     'flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-[13px]',
                     CANDIDATE_LABELS[key]?.toLowerCase() === model.selected.toLowerCase() || key === model.selected.toLowerCase()
                       ? 'border-primary-600/25 bg-primary-50/60'
-                      : 'border-ink-950/[0.07] bg-white',
+                      : 'border-ink-950/[0.07] bg-surface',
                   )}
                 >
                   <span className="font-medium text-ink-900">

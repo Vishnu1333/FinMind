@@ -22,19 +22,19 @@ function CardVisual({ card, onBlock }: { card: CardItem; onBlock: (card: CardIte
       <div
         className={`relative h-52 p-6 flex flex-col justify-between ${
           blocked
-            ? 'bg-ink-700'
-            : 'bg-ink-950'
+            ? 'bg-navy-700'
+            : 'bg-navy-900'
         }`}
       >
         {!blocked && (
           <>
             <div
-              className="absolute -top-14 -right-10 w-44 h-44 rounded-full opacity-25 blur-2xl"
-              style={{ background: 'radial-gradient(circle, #7C3AED, transparent 70%)' }}
+              className="hero-glow absolute -top-14 -right-10 w-44 h-44 rounded-full opacity-40 blur-2xl"
+              aria-hidden
             />
             <div
-              className="absolute -bottom-20 -left-8 w-40 h-40 rounded-full opacity-20 blur-2xl"
-              style={{ background: 'radial-gradient(circle, #4F46E5, transparent 70%)' }}
+              className="hero-glow-alt absolute -bottom-20 -left-8 w-40 h-40 rounded-full opacity-30 blur-2xl"
+              aria-hidden
             />
           </>
         )}
@@ -66,7 +66,7 @@ function CardVisual({ card, onBlock }: { card: CardItem; onBlock: (card: CardIte
       </div>
 
       {/* Action bar */}
-      <div className="bg-white border border-t-0 border-ink-950/[0.07] rounded-b-2xl px-5 py-4 flex items-center justify-between">
+      <div className="bg-surface border border-t-0 border-ink-950/[0.07] rounded-b-2xl px-5 py-4 flex items-center justify-between">
         {blocked ? (
           <p className="text-[12.5px] text-ink-500 flex items-center gap-1.5">
             <ShieldBan className="w-4 h-4 text-negative-500" />

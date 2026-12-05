@@ -63,14 +63,14 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-canvas">
       {/* Brand panel */}
-      <div className="hidden lg:flex w-[46%] bg-ink-950 relative overflow-hidden flex-col justify-between p-12">
+      <div className="hidden lg:flex w-[46%] bg-navy-900 relative overflow-hidden flex-col justify-between p-12">
         <div
-          className="absolute -top-40 -right-40 w-[480px] h-[480px] rounded-full opacity-25 blur-3xl"
-          style={{ background: 'radial-gradient(circle, #7C3AED, transparent 65%)' }}
+          className="hero-glow absolute -top-40 -right-40 w-[480px] h-[480px] rounded-full opacity-35 blur-3xl"
+          aria-hidden
         />
         <div
-          className="absolute -bottom-52 -left-32 w-[420px] h-[420px] rounded-full opacity-20 blur-3xl"
-          style={{ background: 'radial-gradient(circle, #4F46E5, transparent 65%)' }}
+          className="hero-glow-alt absolute -bottom-52 -left-32 w-[420px] h-[420px] rounded-full opacity-25 blur-3xl"
+          aria-hidden
         />
         <div className="flex items-center gap-2.5 relative">
           <span className="w-9 h-9 rounded-xl brand-gradient flex items-center justify-center">
@@ -93,7 +93,7 @@ export default function LoginPage() {
               (tag) => (
                 <span
                   key={tag}
-                  className="px-3 py-1 rounded-full bg-white/[0.06] border border-white/[0.08] text-[12px] text-ink-200"
+                  className="px-3 py-1 rounded-full bg-white/[0.06] border border-white/[0.08] text-[12px] text-navy-200"
                 >
                   {tag}
                 </span>

@@ -19,7 +19,9 @@ import {
   LogOut,
   Menu,
   X,
+  FlaskConical,
 } from 'lucide-react';
+import ThemeToggle from '@/components/ThemeToggle';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/components/ui';
@@ -60,6 +62,10 @@ const NAV_SECTIONS: { label: string; items: NavItem[] }[] = [
     ],
   },
   {
+    label: 'Project',
+    items: [{ name: 'Intelligence Lab', href: '/intelligence-lab', icon: FlaskConical }],
+  },
+  {
     label: 'Support',
     items: [
       { name: 'Notifications', href: '/notifications', icon: Bell },
@@ -84,16 +90,17 @@ const PAGE_TITLES: Record<string, string> = {
   '/notifications': 'Notifications',
   '/help-desk': 'Help Desk',
   '/settings': 'Settings',
+  '/intelligence-lab': 'Intelligence Lab',
 };
 
 function Wordmark() {
   return (
     <Link href="/dashboard" className="flex items-center gap-2.5 px-2 focus-ring rounded-lg">
-      <span className="w-8 h-8 rounded-xl brand-gradient flex items-center justify-center shadow-[0_2px_8px_rgba(79,70,229,0.4)]">
+      <span className="w-8 h-8 rounded-xl brand-gradient flex items-center justify-center shadow-[0_2px_10px_rgba(37,99,235,0.45)]">
         <Sparkles className="w-4 h-4 text-white" />
       </span>
       <span className="text-[17px] font-semibold tracking-tight text-white">
-        FIN<span className="text-primary-400">MIND</span>
+        FIN<span className="text-sky-300">MIND</span>
       </span>
     </Link>
   );
@@ -110,17 +117,17 @@ function NavLink({ item, onNavigate, badge }: { item: NavItem; onNavigate?: () =
       className={cn(
         'focus-ring group relative flex items-center gap-3 h-9 px-3 rounded-xl text-[13.5px] font-medium transition-all duration-150',
         active
-          ? 'bg-white/[0.08] text-white'
-          : 'text-ink-300 hover:text-white hover:bg-white/[0.05]',
+          ? 'bg-white/[0.09] text-white'
+          : 'text-navy-300 hover:text-white hover:bg-white/[0.05]',
       )}
     >
       {active && (
-        <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-4 rounded-r-full bg-primary-400" />
+        <span className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-4 rounded-r-full bg-sky-300 animate-fade-in" />
       )}
-      <Icon className={cn('w-[18px] h-[18px] shrink-0', active ? 'text-primary-400' : '')} />
+      <Icon className={cn('w-[18px] h-[18px] shrink-0', active ? 'text-sky-300' : '')} />
       <span className="truncate">{item.name}</span>
       {badge !== undefined && badge > 0 && (
-        <span className="ml-auto tabular text-[10.5px] font-bold px-1.5 py-0.5 rounded-full bg-primary-500 text-white min-w-[18px] text-center">
+        <span className="ml-auto tabular text-[10.5px] font-bold px-1.5 py-0.5 rounded-full bg-sky-500 text-white min-w-[18px] text-center">
           {badge > 9 ? '9+' : badge}
         </span>
       )}
@@ -133,7 +140,7 @@ function SidebarNav({ onNavigate, unread }: { onNavigate?: () => void; unread: n
     <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
       {NAV_SECTIONS.map((section) => (
         <div key={section.label}>
-          <p className="px-3 mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-ink-500">
+          <p className="px-3 mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-navy-300/70">
             {section.label}
           </p>
           <div className="space-y-0.5">
@@ -220,24 +227,24 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-canvas">
       {/* Desktop sidebar */}
-      <aside className="hidden lg:flex fixed inset-y-0 left-0 w-[248px] flex-col bg-ink-950 z-40">
+      <aside className="hidden lg:flex fixed inset-y-0 left-0 w-[248px] flex-col bg-sidebar z-40 border-r border-white/[0.04]">
         <div className="flex items-center h-16 px-5 shrink-0">
           <Wordmark />
         </div>
         <SidebarNav unread={unread} />
         <div className="p-3 border-t border-white/[0.06]">
           <div className="flex items-center gap-3 px-2 py-2">
-            <span className="w-8 h-8 rounded-full bg-ink-700 text-ink-200 flex items-center justify-center text-[11px] font-semibold shrink-0">
+            <span className="w-8 h-8 rounded-full bg-navy-700 text-navy-200 flex items-center justify-center text-[11px] font-semibold shrink-0">
               {user.email.slice(0, 2).toUpperCase()}
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-[12.5px] font-medium text-white truncate">{user.email}</p>
-              <p className="text-[11px] text-ink-400 truncate">{user.business_name}</p>
+              <p className="text-[11px] text-navy-300 truncate">{user.business_name}</p>
             </div>
             <button
               onClick={() => logout()}
               title="Sign out"
-              className="focus-ring p-1.5 rounded-lg text-ink-400 hover:text-white hover:bg-white/[0.06] transition-colors"
+              className="focus-ring p-1.5 rounded-lg text-navy-300 hover:text-white hover:bg-white/[0.06] transition-colors"
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -250,25 +257,26 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <div className="lg:hidden fixed inset-0 z-50">
           <button
             aria-label="Close menu"
-            className="absolute inset-0 bg-ink-950/50 animate-fade-in"
+            className="absolute inset-0 bg-navy-950/55 animate-fade-in"
             onClick={() => setDrawerOpen(false)}
           />
-          <aside className="absolute inset-y-0 left-0 w-[280px] bg-ink-950 flex flex-col animate-fade-in">
+          <aside className="absolute inset-y-0 left-0 w-[280px] bg-sidebar flex flex-col animate-fade-in">
             <div className="flex items-center justify-between h-16 px-5">
               <Wordmark />
               <button
                 onClick={() => setDrawerOpen(false)}
-                className="focus-ring p-2 rounded-lg text-ink-300 hover:text-white"
+                className="focus-ring p-2 rounded-lg text-navy-300 hover:text-white"
                 aria-label="Close menu"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
             <SidebarNav onNavigate={() => setDrawerOpen(false)} unread={unread} />
-            <div className="p-3 border-t border-white/[0.06]">
+            <div className="p-3 border-t border-white/[0.06] space-y-2">
+              <ThemeToggle showLabels className="w-full! bg-white/[0.06]! border-white/[0.08]!" />
               <button
                 onClick={() => logout()}
-                className="focus-ring w-full flex items-center gap-3 px-3 h-10 rounded-xl text-[13.5px] font-medium text-ink-300 hover:text-white hover:bg-white/[0.05]"
+                className="focus-ring w-full flex items-center gap-3 px-3 h-10 rounded-xl text-[13.5px] font-medium text-navy-300 hover:text-white hover:bg-white/[0.05]"
               >
                 <LogOut className="w-[18px] h-[18px]" />
                 Sign out
@@ -281,12 +289,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       {/* Main column */}
       <div className="lg:pl-[248px] flex flex-col min-h-screen">
         {/* Topbar */}
-        <header className="sticky top-0 z-30 h-16 bg-canvas/85 backdrop-blur-md border-b border-ink-950/[0.06]">
+        <header className="sticky top-0 z-30 h-16 bg-canvas/85 backdrop-blur-md border-b border-line">
           <div className="h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3 min-w-0">
               <button
                 onClick={() => setDrawerOpen(true)}
-                className="lg:hidden focus-ring p-2 -ml-2 rounded-lg text-ink-600 hover:bg-ink-100"
+                className="lg:hidden focus-ring p-2 -ml-2 rounded-lg text-ink-600 hover:bg-surface-soft"
                 aria-label="Open menu"
               >
                 <Menu className="w-5 h-5" />
@@ -299,16 +307,17 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
             <div className="flex items-center gap-1.5">
+              <ThemeToggle className="hidden md:grid mr-1" />
               <Link
                 href="/assistant"
-                className="focus-ring hidden sm:flex items-center gap-1.5 h-9 px-3 rounded-xl text-[13px] font-medium text-primary-600 bg-primary-50 hover:bg-primary-50/70 transition-colors"
+                className="focus-ring hidden sm:flex items-center gap-1.5 h-9 px-3 rounded-xl text-[13px] font-medium text-primary-600 bg-primary-50 hover:bg-surface-hover transition-colors"
               >
                 <Sparkles className="w-4 h-4" />
                 Ask FinMind AI
               </Link>
               <Link
                 href="/notifications"
-                className="focus-ring relative p-2 rounded-xl text-ink-500 hover:text-ink-900 hover:bg-ink-100 transition-colors"
+                className="focus-ring relative p-2 rounded-xl text-ink-500 hover:text-ink-900 hover:bg-surface-soft transition-colors"
                 aria-label="Notifications"
               >
                 <Bell className="w-5 h-5" />
@@ -318,7 +327,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               </Link>
               <button
                 onClick={() => logout()}
-                className="focus-ring hidden sm:block p-2 rounded-xl text-ink-500 hover:text-ink-900 hover:bg-ink-100 transition-colors"
+                className="focus-ring hidden sm:block p-2 rounded-xl text-ink-500 hover:text-ink-900 hover:bg-surface-soft transition-colors"
                 aria-label="Sign out"
                 title="Sign out"
               >
@@ -328,7 +337,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 lg:py-8 max-w-[1200px] w-full mx-auto">
+        <main
+          key={pathname}
+          className="animate-page flex-1 px-4 sm:px-6 lg:px-8 py-6 lg:py-8 max-w-[1200px] w-full mx-auto min-w-0"
+        >
           {children}
         </main>
       </div>

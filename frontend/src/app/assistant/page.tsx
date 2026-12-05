@@ -26,6 +26,8 @@ interface AssistantReply {
   refused: boolean;
   actions: PendingAction[];
   steps: Step[];
+  route?: string | null;
+  latency_ms?: number | null;
 }
 
 interface Message {
@@ -38,12 +40,32 @@ interface Message {
   grounded?: boolean;
   refused?: boolean;
   acted?: boolean;
+  route?: string | null;
+  latencyMs?: number | null;
+}
+
+/** How an answer was produced, as reported by the backend (`route`). */
+function routeLabel(m: Message): string {
+  switch (m.route) {
+    case 'direct':
+      return 'Direct from your data · no AI model used';
+    case 'llm':
+      return 'AI explanation of verified data';
+    case 'fallback':
+      return 'AI unavailable · direct tool report';
+    case 'privacy':
+      return 'Privacy mode · no cloud AI';
+    case 'policy':
+      return 'Policy response';
+    default:
+      return m.provider === 'gemini' || m.provider === 'llm' ? 'AI explanation of verified data' : 'Direct tool report';
+  }
 }
 
 const KIND_TONE: Record<string, string> = {
   DATA: 'bg-ink-100 text-ink-600',
   CALCULATION: 'bg-primary-50 text-primary-600',
-  PREDICTION: 'bg-[#F3EEFE] text-accent-600',
+  PREDICTION: 'bg-primary-50 text-accent-600',
   EVIDENCE: 'bg-positive-50 text-positive-600',
   STATUS: 'bg-caution-50 text-caution-600',
 };
@@ -61,7 +83,7 @@ const SUGGESTIONS = [
 
 function StepCard({ step }: { step: Step }) {
   return (
-    <div className="rounded-xl border border-ink-950/[0.07] bg-white px-4 py-3">
+    <div className="rounded-xl border border-ink-950/[0.07] bg-surface px-4 py-3">
       <div className="flex items-center gap-2 mb-2">
         <span
           className={cn(
@@ -93,7 +115,7 @@ function AssistantBubble({ message, onAction }: { message: Message; onAction: (t
         <Bot className="w-4 h-4" />
       </span>
       <div className="min-w-0 max-w-[min(680px,90%)] space-y-3">
-        <div className="rounded-2xl rounded-tl-md bg-white border border-ink-950/[0.07] px-4 py-3 shadow-[var(--shadow-card)]">
+        <div className="rounded-2xl rounded-tl-md bg-surface border border-ink-950/[0.07] px-4 py-3 shadow-[var(--shadow-card)]">
           <p className="text-[13.5px] text-ink-800 leading-relaxed whitespace-pre-wrap">
             {message.content}
           </p>
@@ -141,7 +163,10 @@ function AssistantBubble({ message, onAction }: { message: Message; onAction: (t
               <ShieldCheck className="w-3 h-3" /> Verified data
             </span>
           )}
-          <span>{message.provider === 'gemini' || message.provider === 'llm' ? 'AI language layer' : 'Direct tool report'}</span>
+          <span>{routeLabel(message)}</span>
+          {typeof message.latencyMs === 'number' && (
+            <span className="tabular" title="Server processing time">· {(message.latencyMs / 1000).toFixed(message.latencyMs < 1000 ? 2 : 1)} s</span>
+          )}
           {message.refused && (
             <span className="inline-flex items-center gap-1 text-caution-600">
               <ShieldAlert className="w-3 h-3" /> Policy refusal
@@ -199,6 +224,8 @@ export default function AssistantPage() {
           grounded: reply.grounded,
           refused: reply.refused,
           acted: false,
+          route: reply.route,
+          latencyMs: reply.latency_ms,
         },
       ]);
     } catch (err) {
@@ -233,10 +260,10 @@ export default function AssistantPage() {
   return (
     <div className="flex flex-col h-[calc(100vh-11rem)] min-h-[520px] animate-fade-up">
       {/* Header card */}
-      <div className="rounded-2xl bg-ink-950 px-6 py-5 mb-4 relative overflow-hidden">
+      <div className="rounded-2xl bg-navy-900 px-6 py-5 mb-4 relative overflow-hidden">
         <div
-          className="absolute -top-16 -right-10 w-56 h-56 rounded-full opacity-30 blur-3xl"
-          style={{ background: 'radial-gradient(circle, #7C3AED, transparent 65%)' }}
+          className="hero-glow absolute -top-16 -right-10 w-56 h-56 rounded-full opacity-40 blur-3xl"
+          aria-hidden
         />
         <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
@@ -271,7 +298,7 @@ export default function AssistantPage() {
               <button
                 key={s}
                 onClick={() => void send(s)}
-                className="focus-ring rounded-full border border-ink-950/10 bg-white px-3.5 py-1.5 text-[12.5px] text-ink-600 hover:border-primary-500/40 hover:text-primary-600 transition-colors"
+                className="focus-ring rounded-full border border-ink-950/10 bg-surface px-3.5 py-1.5 text-[12.5px] text-ink-600 hover:border-primary-500/40 hover:text-primary-600 transition-colors"
               >
                 {s}
               </button>
@@ -303,7 +330,7 @@ export default function AssistantPage() {
             <span className="w-8 h-8 rounded-full brand-gradient text-white flex items-center justify-center shrink-0 mt-0.5">
               <Bot className="w-4 h-4" />
             </span>
-            <div className="bg-white border border-ink-950/[0.07] rounded-2xl rounded-tl-md px-4 py-3.5 shadow-[var(--shadow-card)] flex items-center gap-1.5">
+            <div className="bg-surface border border-ink-950/[0.07] rounded-2xl rounded-tl-md px-4 py-3.5 shadow-[var(--shadow-card)] flex items-center gap-1.5">
               <span className="typing-dot w-1.5 h-1.5 rounded-full bg-primary-500" />
               <span className="typing-dot w-1.5 h-1.5 rounded-full bg-primary-500" />
               <span className="typing-dot w-1.5 h-1.5 rounded-full bg-primary-500" />
@@ -323,7 +350,7 @@ export default function AssistantPage() {
           e.preventDefault();
           void send(input);
         }}
-        className="rounded-2xl border border-ink-950/[0.08] bg-white p-2.5 shadow-[var(--shadow-card)] flex items-center gap-2"
+        className="rounded-2xl border border-ink-950/[0.08] bg-surface p-2.5 shadow-[var(--shadow-card)] flex items-center gap-2"
       >
         <input
           value={input}

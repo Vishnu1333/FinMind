@@ -7,6 +7,7 @@ import { api, apiErrorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { Card, CardHeader, Button, Input, Select, Toggle, Skeleton } from '@/components/ui';
 import { ErrorState, PageHeader } from '@/components/states';
+import ThemeToggle from '@/components/ThemeToggle';
 
 interface SettingsData {
   profile_data: Record<string, unknown> | null;
@@ -101,7 +102,7 @@ export default function SettingsPage() {
         <CardHeader title="Account" subtitle="Your sign-in identity for this workspace" />
         <div className="px-6 pb-6 space-y-3">
           <div className="flex items-center gap-3.5">
-            <span className="w-11 h-11 rounded-full bg-ink-950 text-white flex items-center justify-center text-[13px] font-semibold">
+            <span className="w-11 h-11 rounded-full bg-navy-900 text-white flex items-center justify-center text-[13px] font-semibold">
               {(user?.email ?? 'U').slice(0, 2).toUpperCase()}
             </span>
             <div>
@@ -139,6 +140,14 @@ export default function SettingsPage() {
       </Card>
 
       {/* Notifications */}
+      <Card className="animate-fade-up stagger-2">
+        <CardHeader
+          title="Appearance"
+          subtitle="Light, dark, or follow your device. Saved in this browser."
+          action={<ThemeToggle showLabels />}
+        />
+      </Card>
+
       <Card className="animate-fade-up stagger-2">
         <CardHeader title="Notification preferences" subtitle="Choose what FinMind tells you about" />
         <div className="px-6 pb-6 space-y-4">

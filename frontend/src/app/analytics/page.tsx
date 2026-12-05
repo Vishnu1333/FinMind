@@ -199,7 +199,7 @@ export default function AnalyticsPage() {
                       dataKey="label"
                       {...axisProps}
                       width={130}
-                      tick={{ fill: '#5C6B8A', fontSize: 11.5 }}
+                      tick={{ fill: 'var(--chart-axis)', fontSize: 11.5 }}
                     />
                     <Tooltip content={<ChartTooltip formatter={(v) => formatMYR(v)} />} cursor={{ fill: 'rgba(16,23,40,0.03)' }} />
                     <Bar dataKey="Spend" fill={CHART_COLORS.primary} radius={[0, 5, 5, 0]} maxBarSize={18} />

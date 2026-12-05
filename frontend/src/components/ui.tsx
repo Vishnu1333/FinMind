@@ -1,6 +1,6 @@
 'use client';
 
-import { forwardRef } from 'react';
+import { forwardRef, useLayoutEffect, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 
 export function cn(...classes: (string | false | null | undefined)[]): string {
@@ -23,9 +23,9 @@ export function Card({
   return (
     <div
       className={cn(
-        'rounded-2xl bg-white border border-ink-950/[0.06] shadow-[var(--shadow-card)]',
+        'rounded-2xl bg-surface border border-line shadow-[var(--shadow-card)]',
         hover &&
-          'transition-all duration-300 hover:shadow-[var(--shadow-card-hover)] hover:-translate-y-px',
+          'transition-[box-shadow,transform] duration-200 hover:shadow-[var(--shadow-card-hover)] hover:-translate-y-px',
         className,
       )}
     >
@@ -65,12 +65,12 @@ type ButtonSize = 'sm' | 'md';
 
 const buttonVariants: Record<ButtonVariant, string> = {
   primary:
-    'bg-primary-600 text-white hover:bg-primary-700 active:bg-primary-700 shadow-[0_1px_2px_rgba(79,70,229,0.35)]',
+    'bg-primary-600 text-white hover:bg-primary-700 active:scale-[0.98] shadow-[var(--shadow-primary)]',
   secondary:
-    'bg-white text-ink-800 border border-ink-950/10 hover:bg-ink-50 active:bg-ink-100',
-  ghost: 'text-ink-600 hover:bg-ink-100 hover:text-ink-900',
+    'bg-surface text-ink-800 border border-line hover:bg-surface-soft hover:border-primary-500/30 active:scale-[0.98]',
+  ghost: 'text-ink-600 hover:bg-surface-soft hover:text-ink-900 active:scale-[0.98]',
   danger:
-    'bg-negative-600 text-white hover:bg-negative-600/90 shadow-[0_1px_2px_rgba(220,38,38,0.3)]',
+    'bg-negative-500 text-white hover:bg-negative-500/90 active:scale-[0.98] shadow-[var(--shadow-primary)]',
 };
 
 const buttonSizes: Record<ButtonSize, string> = {
@@ -93,7 +93,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       disabled={disabled || loading}
       className={cn(
-        'focus-ring inline-flex items-center justify-center font-medium transition-all duration-150 select-none',
+        'focus-ring inline-flex items-center justify-center font-medium transition-[background-color,border-color,color,box-shadow,transform] duration-150 select-none',
         'disabled:opacity-50 disabled:pointer-events-none',
         buttonVariants[variant],
         buttonSizes[size],
@@ -119,7 +119,7 @@ const badgeTones: Record<BadgeTone, string> = {
   negative: 'bg-negative-50 text-negative-600',
   caution: 'bg-caution-50 text-caution-600',
   primary: 'bg-primary-50 text-primary-600',
-  ink: 'bg-ink-900 text-white',
+  ink: 'bg-navy-900 text-white',
 };
 
 export function Badge({
@@ -149,7 +149,7 @@ export function Badge({
 /* -------------------------------------------------------------------------- */
 
 export const inputClass =
-  'focus-ring w-full h-10 rounded-xl border border-ink-950/10 bg-white px-3.5 text-sm text-ink-900 placeholder:text-ink-400 transition-colors hover:border-ink-950/20 focus:border-primary-500';
+  'focus-ring w-full h-10 rounded-xl border border-line bg-surface px-3.5 text-sm text-ink-900 placeholder:text-ink-400 transition-colors hover:border-primary-500/40 focus:border-primary-500';
 
 export const Input = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
   function Input({ className, ...props }, ref) {
@@ -201,7 +201,7 @@ export function Toggle({
       >
         <span
           className={cn(
-            'absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-transform',
+            'absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-transform duration-200',
             checked && 'translate-x-5',
           )}
         />
@@ -225,17 +225,45 @@ export function Tabs({
   onChange: (id: string) => void;
   className?: string;
 }) {
+  const listRef = useRef<HTMLDivElement>(null);
+  const [indicator, setIndicator] = useState<{ left: number; width: number } | null>(null);
+
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const measure = () => {
+      const el = list.querySelector<HTMLButtonElement>(`[data-tab-id="${CSS.escape(active)}"]`);
+      if (el) setIndicator({ left: el.offsetLeft, width: el.offsetWidth });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(list);
+    return () => ro.disconnect();
+  }, [active, tabs.length]);
+
   return (
-    <div className={cn('flex items-center gap-1 p-1 bg-ink-100/70 rounded-xl w-fit', className)}>
+    <div
+      ref={listRef}
+      role="tablist"
+      className={cn('relative flex items-center gap-1 p-1 bg-ink-100/70 rounded-xl w-fit max-w-full overflow-x-auto', className)}
+    >
+      {indicator && (
+        <span
+          aria-hidden
+          className="absolute top-1 bottom-1 rounded-lg bg-surface shadow-sm transition-[transform,width] duration-200 ease-out"
+          style={{ width: indicator.width, transform: `translateX(${indicator.left - 4}px)`, left: 4 }}
+        />
+      )}
       {tabs.map((tab) => (
         <button
           key={tab.id}
+          data-tab-id={tab.id}
+          role="tab"
+          aria-selected={active === tab.id}
           onClick={() => onChange(tab.id)}
           className={cn(
-            'focus-ring flex items-center gap-1.5 px-3.5 h-8 rounded-lg text-[13px] font-medium transition-all',
-            active === tab.id
-              ? 'bg-white text-ink-950 shadow-sm'
-              : 'text-ink-500 hover:text-ink-800',
+            'focus-ring relative z-10 flex items-center gap-1.5 px-3.5 h-8 rounded-lg text-[13px] font-medium whitespace-nowrap transition-colors duration-150',
+            active === tab.id ? 'text-ink-950' : 'text-ink-500 hover:text-ink-800',
           )}
         >
           {tab.icon}
@@ -272,10 +300,10 @@ export function Modal({
     >
       <button
         aria-label="Close"
-        className="absolute inset-0 bg-ink-950/40 backdrop-blur-[2px]"
+        className="absolute inset-0 bg-navy-950/50 backdrop-blur-[2px]"
         onClick={onClose}
       />
-      <div className="relative w-full max-w-md rounded-2xl bg-white shadow-[var(--shadow-pop)] animate-fade-up p-6">
+      <div className="relative w-full max-w-md rounded-2xl bg-surface shadow-[var(--shadow-pop)] animate-fade-up p-6">
         <h3 className="text-lg font-semibold text-ink-950">{title}</h3>
         <div className="mt-3 text-sm text-ink-600 leading-relaxed">{children}</div>
         {footer && <div className="mt-6 flex justify-end gap-2">{footer}</div>}
@@ -330,7 +358,7 @@ export function Stat({
           {label}
         </span>
         {icon && (
-          <span className="w-8 h-8 rounded-lg bg-ink-50 text-ink-500 flex items-center justify-center">
+          <span className="w-8 h-8 rounded-lg bg-surface-soft text-primary-600 flex items-center justify-center">
             {icon}
           </span>
         )}

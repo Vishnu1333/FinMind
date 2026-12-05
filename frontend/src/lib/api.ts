@@ -36,7 +36,11 @@ async function handleResponse<T>(response: Response): Promise<T> {
         detail = rawDetail;
       } else if (Array.isArray(rawDetail)) {
         detail = rawDetail
-          .map((item: any) => (typeof item === 'object' && item?.msg ? item.msg : String(item)))
+          .map((item: unknown) =>
+            typeof item === 'object' && item !== null && 'msg' in item
+              ? String((item as { msg: unknown }).msg)
+              : String(item),
+          )
           .join('; ');
       } else {
         detail = JSON.stringify(rawDetail);

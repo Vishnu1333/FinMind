@@ -1,12 +1,16 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+import logging
 import pydantic
+import time
+from typing import Optional
 
 from .. import db as database, models
 from ..dependencies import get_current_user
 from ..agent.orchestrator import AssistantOrchestrator
 
 router = APIRouter(prefix="/assistant", tags=["assistant"])
+logger = logging.getLogger("finmind.assistant")
 
 
 class ChatRequest(pydantic.BaseModel):
@@ -39,6 +43,11 @@ class ChatResponse(pydantic.BaseModel):
     refused: bool = False
     actions: list = []
     steps: list = []
+    # How the answer was produced: "direct" (tool data, no language model),
+    # "llm" (Gemini explanation over tool data), "fallback" (Gemini unavailable,
+    # deterministic answer), "privacy" (privacy mode, no cloud call), "policy".
+    route: Optional[str] = None
+    latency_ms: Optional[int] = None
 
 
 @router.post("/chat", response_model=ChatResponse)
@@ -58,14 +67,21 @@ def chat_with_assistant(
         raise HTTPException(status_code=403, detail="User not associated with a business")
 
     orchestrator = AssistantOrchestrator(db)
+    started = time.perf_counter()
     try:
         result = orchestrator.handle(
             user=current_user,
             message=request.message,
             privacy_sensitive=request.privacy_sensitive,
         )
-    except Exception as exc:
+    except Exception:
+        logger.exception("assistant request failed")
         raise HTTPException(status_code=500, detail="The assistant could not process this request.")
+    result["latency_ms"] = int((time.perf_counter() - started) * 1000)
+    logger.info(
+        "assistant route=%s provider=%s latency_ms=%d intents=%s",
+        result.get("route"), result.get("provider"), result["latency_ms"], result.get("intents"),
+    )
 
     # Normalise steps for the response contract (JSON-safe, compact).
     _BULKY_KEYS = {
