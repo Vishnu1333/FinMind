@@ -156,6 +156,22 @@ export const api = {
     return handleResponse<T>(response);
   },
 
+  /** Download an authenticated file (e.g. a CSV statement) and save it in the browser. */
+  download: async (endpoint: string, fallbackName: string): Promise<void> => {
+    const response = await fetch(`${BASE_URL}${endpoint}`, { headers: api.getHeaders(false) });
+    if (!response.ok) await handleResponse(response);
+    const blob = await response.blob();
+    const match = /filename="([^"]+)"/.exec(response.headers.get('content-disposition') || '');
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = match?.[1] || fallbackName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  },
+
   delete: async <T>(endpoint: string): Promise<T> => {
     const response = await fetch(`${BASE_URL}${endpoint}`, {
       method: 'DELETE',

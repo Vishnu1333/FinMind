@@ -949,19 +949,18 @@ export default function AssistantPage() {
         }}
       >
         {/* Header */}
-        <div className="midnight-panel rounded-[24px] px-5 sm:px-6 py-5 mb-4 relative overflow-hidden shadow-[var(--shadow-pop)]">
-          <div className="hero-glow absolute -top-16 -right-10 w-64 h-64 rounded-full opacity-40 blur-3xl" aria-hidden />
+        <div className="hero-panel rounded-[24px] px-5 sm:px-6 py-5 mb-4 relative overflow-hidden">
           <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3.5">
               <AiOrb size={42} active={isTyping || voiceState === 'speaking'} />
               <div>
-                <h1 className="text-[19px] font-semibold text-white tracking-tight">FinMind AI</h1>
-                <p className="text-[12.5px] text-[#c9d7e7] mt-0.5">
+                <h1 className="text-[19px] font-semibold text-ink-950 tracking-tight">FinMind AI</h1>
+                <p className="text-[12.5px] text-ink-500 mt-0.5">
                   Text, voice and photos. Verified backend tools first; models only explain or read.
                 </p>
               </div>
             </div>
-            <div className="rounded-2xl bg-white/[0.08] border border-white/[0.14] px-4 py-3 sm:w-[300px] [&_*]:!text-white [&_.text-ink-500]:!text-[#c9d7e7]">
+            <div className="rounded-2xl bg-surface/70 border border-line px-4 py-3 sm:w-[300px]">
               <Toggle
                 checked={privacy}
                 onChange={(v) => {

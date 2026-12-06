@@ -6,76 +6,14 @@
  * prefers-reduced-motion (globals.css).
  */
 import { useId } from 'react';
-import { cn } from '@/components/ui';
 
 /**
- * Fixed backdrop behind every page: a soft light from the top, a faint dot
- * grid and a glowing horizon arc. It is painted once and never animates,
- * so the blurred chrome above it costs nothing while the page is idle.
+ * Fixed backdrop behind every page: a soft blue light from the top, painted
+ * once and never animated, so blurred chrome above it costs nothing idle.
  */
 export function AmbientBackdrop() {
   return (
-    <div className="ambient-backdrop" aria-hidden>
-      <div className="depth-grid" />
-      <div className="horizon" />
-    </div>
-  );
-}
-
-/* Fixed (not random) so server and client render identically. [left %, top %, size px, delay s] */
-const STARS: [number, number, number, number][] = [
-  [8, 22, 2, 0], [18, 64, 1.5, 1.8], [31, 14, 1.5, 3.1], [44, 78, 2, 0.9], [57, 30, 1.5, 2.4],
-  [66, 8, 2, 4.2], [78, 52, 1.5, 1.2], [88, 18, 2, 3.6], [93, 70, 1.5, 0.4], [24, 40, 1, 2.9],
-];
-
-/**
- * Hero graphic shared by the dashboard and the sign-in pages: a glowing
- * horizon, tilted orbit rings with lights travelling on them, a few
- * twinkling stars and a light sweep. Every moving part is an HTML layer
- * animated with transform or opacity only, so the GPU compositor runs it
- * and the main thread stays idle. Decorative only (aria-hidden).
- */
-export function HeroGraphic({ className }: { className?: string }) {
-  return (
-    <div className={cn('hero-graphic', className)} aria-hidden>
-      <div className="hg-horizon" />
-      <div className="hg-orbits">
-        <div className="hg-ring hg-ring-1">
-          <span className="hg-spin" style={{ animationDuration: '22s' }}>
-            <i className="hg-light" />
-          </span>
-        </div>
-        <div className="hg-ring hg-ring-2">
-          <span className="hg-spin" style={{ animationDuration: '34s', animationDirection: 'reverse' }}>
-            <i className="hg-light hg-light-sm" />
-          </span>
-        </div>
-        <div className="hg-ring hg-ring-3">
-          <span className="hg-spin" style={{ animationDuration: '48s' }}>
-            <i className="hg-light hg-light-sm" />
-          </span>
-        </div>
-      </div>
-      {STARS.map(([x, y, s, d], i) => (
-        <i key={i} className="hg-star" style={{ left: `${x}%`, top: `${y}%`, width: s, height: s, animationDelay: `${d}s` }} />
-      ))}
-      <div className="hg-sheen" />
-      <div className="dot-field absolute inset-x-0 bottom-0 h-1/3" />
-    </div>
-  );
-}
-
-/** Two flat bank cards floating gently (brand panel). Transform-only motion; decorative. */
-export function FloatingCards({ className }: { className?: string }) {
-  return (
-    <div className={cn('hg-cards', className)} aria-hidden>
-      <div className="hg-card hg-card-back" />
-      <div className="hg-card hg-card-front">
-        <span className="hg-chip" />
-        <span className="hg-card-brand">FinMind Business</span>
-        <span className="hg-card-dots">•••• •••• ••••</span>
-      </div>
-    </div>
+    <div className="ambient-backdrop" aria-hidden />
   );
 }
 

@@ -22,8 +22,10 @@ import {
   ArrowLeftRight,
   CalendarClock,
   ChevronRight,
+  Send,
   ShieldAlert,
   Sparkles,
+  Target,
   TrendingDown,
   TrendingUp,
   Wallet,
@@ -32,11 +34,11 @@ import { useApi } from '@/hooks/useApi';
 import { useAuth } from '@/lib/auth';
 import { apiErrorMessage } from '@/lib/api';
 import { formatDate, formatMYR, formatSignedMYR } from '@/lib/format';
-import { Badge, Button, Card, CardHeader, Skeleton, Stat } from '@/components/ui';
+import { Badge, Button, Card, CardHeader, Skeleton, Stat, cn } from '@/components/ui';
 import { EmptyState, ErrorState, PageHeader } from '@/components/states';
 import { CHART_COLORS, ChartTooltip, axisProps, gridProps, useChartMotion } from '@/components/charts';
 import { AiOrb, AnimatedNumber, Reveal } from '@/components/glass';
-import { HeroGraphic, Sparkline } from '@/components/graphics';
+import { Sparkline } from '@/components/graphics';
 
 interface SummaryData {
   currency: string;
@@ -104,6 +106,51 @@ const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-MY', { m
 function greeting() {
   const h = new Date().getHours();
   return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+}
+
+/**
+ * Balance over the last 30 days, rebuilt backwards from today's real balance
+ * and the real daily net cash flow (no projected or invented points).
+ */
+function BalanceTrend({ series, endBalance }: { series: { label: string; net: number }[]; endBalance: number }) {
+  const motion = useChartMotion(1100);
+  if (series.length < 2 || !Number.isFinite(endBalance)) return <div className="hidden lg:block" />;
+  const points: { label: string; balance: number }[] = new Array(series.length);
+  let bal = endBalance;
+  for (let i = series.length - 1; i >= 0; i--) {
+    points[i] = { label: series[i].label, balance: Math.round(bal * 100) / 100 };
+    bal -= series[i].net;
+  }
+  const first = points[0].balance;
+  const change = endBalance - first;
+  const pct = first ? (change / Math.abs(first)) * 100 : 0;
+  return (
+    <div className="min-w-0 flex flex-col">
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="text-[13px] font-medium text-ink-600">Balance · last 30 days</p>
+        <p className={cn('text-[13px] font-semibold tabular', change >= 0 ? 'text-positive-600' : 'text-negative-600')}>
+          {formatSignedMYR(change)} ({pct >= 0 ? '+' : ''}
+          {pct.toFixed(1)}%)
+        </p>
+      </div>
+      <div className="h-[170px] sm:h-[190px] mt-2 -mx-2">
+        <ResponsiveContainer width="100%" height="100%">
+          <AreaChart data={points} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
+            <defs>
+              <linearGradient id="bal-fill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="var(--chart-net)" stopOpacity={0.28} />
+                <stop offset="100%" stopColor="var(--chart-net)" stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <XAxis dataKey="label" {...axisProps} interval="preserveStartEnd" minTickGap={40} />
+            <YAxis hide domain={['dataMin - 1000', 'dataMax + 1000']} />
+            <Tooltip content={<ChartTooltip formatter={(v) => formatMYR(v)} />} cursor={{ stroke: 'var(--chart-ref)' }} />
+            <Area type="monotone" dataKey="balance" name="Balance" stroke="var(--chart-net)" strokeWidth={2.4} fill="url(#bal-fill)" activeDot={{ r: 4.5, strokeWidth: 2, stroke: 'var(--surface)' }} {...motion} />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
 }
 
 export default function DashboardPage() {
@@ -246,32 +293,42 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Hero: numbers sit on the static left side; motion stays on the right */}
-      <section className="midnight-panel relative overflow-hidden rounded-[26px] shadow-[var(--shadow-pop)] animate-fade-up">
-        <HeroGraphic className="inset-y-0 right-0 w-[64%] [mask-image:linear-gradient(90deg,transparent,black_30%)]" />
-        <div className="relative px-6 sm:px-8 py-7 sm:py-8 max-w-[560px]">
-          <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-sky-200/80">
-            {greeting()}
-            {firstName ? `, ${firstName}` : ''}
-          </p>
-          <h1 className="mt-1 text-[15px] text-[#c9d7e7]">{user?.business_name ?? 'Your business'} · total balance</h1>
-          <p className="mt-2 text-[40px] sm:text-[46px] leading-none font-semibold tracking-tight text-white">
-            <AnimatedNumber value={totalBalance} format={(n) => formatMYR(n)} duration={1000} />
-          </p>
-          <div className="mt-5 flex flex-wrap gap-2">
-            <span className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-white/10 border border-white/15 text-[12.5px] text-white">
-              <Wallet className="w-3.5 h-3.5 text-sky-200" />
-              {s.accounts.length} account{s.accounts.length === 1 ? '' : 's'}
-            </span>
-            <span className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-white/10 border border-white/15 text-[12.5px] text-white tabular">
-              {netFlow >= 0 ? <TrendingUp className="w-3.5 h-3.5 text-emerald-300" /> : <TrendingDown className="w-3.5 h-3.5 text-rose-300" />}
-              Net {formatSignedMYR(netFlow)} · 30 days
-            </span>
-            <span className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-white/10 border border-white/15 text-[12.5px] text-white">
-              <CalendarClock className="w-3.5 h-3.5 text-sky-200" />
-              {runwayMonths !== null ? `Runway ${runwayMonths.toFixed(1)} months` : 'Runway needs more history'}
-            </span>
+      {/* Hero: total balance and its real 30-day trend */}
+      <section className="hero-panel relative overflow-hidden rounded-[28px] animate-fade-up">
+        <div className="relative grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] gap-6 px-6 sm:px-9 pt-8 pb-6 sm:pb-7">
+          <div className="min-w-0">
+            <p className="text-[13px] font-medium text-ink-500">
+              {greeting()}
+              {firstName ? `, ${firstName}` : ''}
+            </p>
+            <h1 className="mt-1 text-[15px] text-ink-600">{user?.business_name ?? 'Your business'} · total balance</h1>
+            <p className="mt-3 text-[44px] sm:text-[56px] leading-none font-semibold tracking-[-0.03em] text-ink-950">
+              <AnimatedNumber value={totalBalance} format={(n) => formatMYR(n)} duration={1000} />
+            </p>
+            <div className="mt-6 flex flex-wrap gap-2">
+              <span className="hero-chip">
+                <Wallet className="w-3.5 h-3.5 text-primary-600" />
+                {s.accounts.length} account{s.accounts.length === 1 ? '' : 's'}
+              </span>
+              <span className="hero-chip tabular">
+                {netFlow >= 0 ? <TrendingUp className="w-3.5 h-3.5 text-positive-600" /> : <TrendingDown className="w-3.5 h-3.5 text-negative-600" />}
+                Net {formatSignedMYR(netFlow)} · 30 days
+              </span>
+              <span className="hero-chip">
+                <CalendarClock className="w-3.5 h-3.5 text-primary-600" />
+                {runwayMonths !== null ? `Runway ${runwayMonths.toFixed(1)} months` : 'Runway needs more history'}
+              </span>
+            </div>
+            <div className="mt-6 flex flex-wrap gap-2">
+              <Link href="/payments" className="press focus-ring inline-flex items-center gap-1.5 h-10 px-5 rounded-full bg-primary-600 text-on-primary text-[14px] font-medium hover:bg-primary-700">
+                <Send className="w-4 h-4" /> Move money
+              </Link>
+              <Link href="/budgets" className="press focus-ring inline-flex items-center gap-1.5 h-10 px-5 rounded-full border border-line-strong text-ink-900 text-[14px] font-medium hover:bg-surface-hover">
+                <Target className="w-4 h-4" /> Budgets &amp; goals
+              </Link>
+            </div>
           </div>
+          <BalanceTrend series={dailySeries} endBalance={totalBalance} />
         </div>
       </section>
 

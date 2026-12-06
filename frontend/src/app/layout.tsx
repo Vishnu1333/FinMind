@@ -5,12 +5,12 @@ import { AuthProvider } from '@/lib/auth';
 import AppShell from '@/components/layout/AppShell';
 import { ThemeProvider, THEME_INIT_SCRIPT } from '@/lib/theme';
 
-const inter = Inter({ subsets: ['latin'] });
+const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f4f6fb' },
-    { media: '(prefers-color-scheme: dark)', color: '#050a17' },
+    { media: '(prefers-color-scheme: light)', color: '#f5f5f7' },
+    { media: '(prefers-color-scheme: dark)', color: '#000000' },
   ],
 };
 
@@ -30,7 +30,7 @@ export default function RootLayout({
         {/* Applies the saved theme before first paint (no flash of the wrong theme). */}
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body className={`${inter.className} bg-canvas text-ink-900 antialiased`}>
+      <body className={`${inter.variable} bg-canvas text-ink-900 antialiased`}>
         <ThemeProvider>
           <AuthProvider>
             <AppShell>{children}</AppShell>

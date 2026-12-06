@@ -101,9 +101,21 @@ FINMIND_TOKEN=<jwt> python3 scripts/perf/measure_latency.py --runs 15 --llm-runs
 
 See `docs/UI_AI_REFRESH_REPORT.md` for the before/after numbers and what changed.
 
-## Interface: Midnight
+## Interface
 
-The frontend uses the Midnight design: a deep navy and electric-blue theme (with a matching light theme), crisp panels for navigation and controls, solid surfaces for financial data, and a glowing horizon graphic on the dashboard and sign-in pages. The page backdrop is painted once and never animates; every looping animation moves with transform or opacity only, so it runs on the GPU and the page stays smooth. Voice dictation, voice conversation and Live voice open a full-screen voice panel with a light wave that follows your microphone. Motion respects reduced-motion and reduced-transparency settings. Light, Dark and System themes are available in Settings. Press ⌘K / Ctrl+K anywhere to jump to a page or ask FinMind AI.
+The frontend follows a clean, Apple-inspired design: white and light blue in the light theme, true black and blue in the dark theme, the system font, and plain surfaces with soft shadows. The dashboard opens with your total balance and a balance chart rebuilt from your real transactions. The page backdrop is painted once and never animates; looping animations move with transform or opacity only, so pages stay smooth. Voice dictation, voice conversation and Live voice open a full-screen voice panel with a light wave that follows your microphone. Motion respects reduced-motion and reduced-transparency settings. Light, Dark and System themes are available in Settings. Press ⌘K / Ctrl+K anywhere to jump to a page or ask FinMind AI.
+
+## Banking features
+
+These work on the simulated bank accounts. Every movement of money is posted as a transaction with a ledger entry, and an account can never go below zero.
+
+* **Payments** (`/payments`): move money between your own accounts or pay a saved payee. Payee account numbers are shown masked. Payments of RM 10,000 or more ask for your account password again, payments to payees are capped at RM 50,000 a day, and a single payment is capped at RM 1,000,000.
+* **Scheduled payments**: one-off, weekly or monthly. Payments that are due run when the Payments page opens; if one fails (for example, not enough money), it is marked failed and you get a notification. It is not retried silently.
+* **Budgets and goals** (`/budgets`): monthly limits per spending category with a projection to month end, savings goals that earmark money in an account, and a list of bills and subscriptions found from repeated charges.
+* **Card controls** (`/cards`): freeze a card, turn online, contactless and ATM use on or off, and set a daily limit. These are stored settings, because the simulation has no card network to enforce them.
+* **Statements** (`/accounts`): download a CSV statement for any date range, with running balances and totals.
+
+The API is under `/banking` (`backend/app/api/banking.py`); tests are in `backend/tests/test_banking.py`.
 
 * The earlier Ocean Glass redesign (accessibility notes and measurements): `docs/OCEAN_GLASS_REDESIGN_REPORT.md`
 * Screenshots of the earlier Ocean Glass pages: `docs/screenshots/ocean-glass/`

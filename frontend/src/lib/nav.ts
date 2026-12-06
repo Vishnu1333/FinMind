@@ -1,4 +1,6 @@
 import {
+  Send,
+  Target,
   LayoutDashboard,
   Wallet,
   ArrowLeftRight,
@@ -34,7 +36,9 @@ export const NAV_SECTIONS: { label: string; items: NavItem[] }[] = [
     items: [
       { name: 'Accounts', href: '/accounts', icon: Wallet, keywords: 'balance bank' },
       { name: 'Transactions', href: '/transactions', icon: ArrowLeftRight, keywords: 'payments history search' },
-      { name: 'Cards', href: '/cards', icon: CreditCard, keywords: 'block freeze debit credit' },
+      { name: 'Payments', href: '/payments', icon: Send, keywords: 'transfer pay payee send scheduled recurring duitnow' },
+      { name: 'Cards', href: '/cards', icon: CreditCard, keywords: 'block freeze debit credit limits controls' },
+      { name: 'Budgets & Goals', href: '/budgets', icon: Target, keywords: 'budget savings goal bills subscriptions recurring' },
     ],
   },
   {

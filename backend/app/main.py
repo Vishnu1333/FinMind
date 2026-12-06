@@ -29,6 +29,7 @@ from .api.settings import router as settings_router
 from .api.predictions import router as predictions_router
 from .api.intelligence_lab import router as intelligence_lab_router
 from .api.multimodal import router as multimodal_router
+from .api.banking import router as banking_router
 
 _access_log = logging.getLogger("finmind.access")
 
@@ -46,7 +47,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=["X-Request-ID", "Server-Timing"],
+    expose_headers=["X-Request-ID", "Server-Timing", "Content-Disposition"],
 )
 
 @app.middleware("http")
@@ -81,3 +82,4 @@ app.include_router(settings_router)
 app.include_router(predictions_router)
 app.include_router(intelligence_lab_router)
 app.include_router(multimodal_router)
+app.include_router(banking_router)

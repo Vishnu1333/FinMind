@@ -1,16 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import {
-  Wallet,
-  Landmark,
-  ChevronDown,
-} from 'lucide-react';
+import { ChevronDown, Download, Landmark, Send, Wallet } from 'lucide-react';
+import Link from 'next/link';
 import { useApi } from '@/hooks/useApi';
 import { AnimatedNumber } from '@/components/glass';
-import { apiErrorMessage } from '@/lib/api';
+import { api, apiErrorMessage } from '@/lib/api';
+import { isoDay } from '@/lib/banking';
 import { formatMYR, formatDate } from '@/lib/format';
-import { Card, Badge, Skeleton, cn } from '@/components/ui';
+import { Badge, Button, Card, Input, Modal, Skeleton, cn } from '@/components/ui';
 import { EmptyState, ErrorState, PageHeader } from '@/components/states';
 
 interface Account {
@@ -30,8 +28,63 @@ interface Transaction {
   category_name: string | null;
 }
 
+function StatementDialog({ account, open, onClose }: { account: Account; open: boolean; onClose: () => void }) {
+  const today = new Date();
+  const [start, setStart] = useState(isoDay(new Date(today.getFullYear(), today.getMonth(), 1)));
+  const [end, setEnd] = useState(isoDay(today));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const download = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await api.download(`/banking/statements/${account.id}.csv?start=${start}&end=${end}`, `finmind-statement-${start}-${end}.csv`);
+      onClose();
+    } catch (e) {
+      setError(apiErrorMessage(e, 'the statement'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={() => !busy && onClose()}
+      title={`${account.name} statement`}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={busy}>
+            Cancel
+          </Button>
+          <Button onClick={download} loading={busy} disabled={!start || !end || start > end}>
+            <Download className="w-4 h-4" /> Download CSV
+          </Button>
+        </>
+      }
+    >
+      <div className="grid grid-cols-2 gap-4">
+        <label>
+          <span className="block text-[13px] font-medium text-ink-700 mb-1.5">From</span>
+          <Input type="date" value={start} max={end} onChange={(e) => setStart(e.target.value)} />
+        </label>
+        <label>
+          <span className="block text-[13px] font-medium text-ink-700 mb-1.5">To</span>
+          <Input type="date" value={end} min={start} max={isoDay(today)} onChange={(e) => setEnd(e.target.value)} />
+        </label>
+      </div>
+      <p className="mt-3 text-[12.5px] text-ink-500">
+        Every transaction with money in, money out and the running balance. Opens in Excel, Numbers or Google Sheets.
+      </p>
+      {error && <p className="mt-3 text-[13px] text-negative-600" role="alert">{error}</p>}
+    </Modal>
+  );
+}
+
 function AccountCard({ account }: { account: Account }) {
   const [open, setOpen] = useState(false);
+  const [statementOpen, setStatementOpen] = useState(false);
   const recent = useApi<Transaction[]>(open ? `/transactions?account_id=${account.id}&limit=5` : null);
 
   return (
@@ -42,7 +95,7 @@ function AccountCard({ account }: { account: Account }) {
         aria-expanded={open}
       >
         <div className="flex items-start justify-between gap-3">
-          <span className="w-11 h-11 rounded-[14px] brand-gradient text-white flex items-center justify-center shadow-[0_6px_16px_-4px_rgba(51,88,230,0.5),inset_0_1px_0_rgba(255,255,255,0.4)]">
+          <span className="w-11 h-11 rounded-[14px] brand-gradient text-white flex items-center justify-center shadow-[0_6px_16px_-6px_rgba(0,113,227,0.55)]">
             {account.name.toLowerCase().includes('saving') ? (
               <Landmark className="w-5 h-5" />
             ) : (
@@ -61,8 +114,20 @@ function AccountCard({ account }: { account: Account }) {
           <ChevronDown className={cn('w-3.5 h-3.5 transition-transform', open && 'rotate-180')} />
         </span>
       </button>
+      <div className="px-6 pb-5 -mt-1 flex flex-wrap gap-2">
+        <Button size="sm" variant="secondary" onClick={() => setStatementOpen(true)}>
+          <Download className="w-3.5 h-3.5" /> Statement
+        </Button>
+        <Link
+          href="/payments"
+          className="press focus-ring inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-[13px] font-medium text-primary-600 hover:bg-surface-soft"
+        >
+          <Send className="w-3.5 h-3.5" /> Move money
+        </Link>
+      </div>
+      <StatementDialog account={account} open={statementOpen} onClose={() => setStatementOpen(false)} />
       {open && (
-        <div className="border-t border-ink-950/[0.06] bg-ink-50/40 animate-fade-in">
+        <div className="border-t border-line bg-ink-50/40 animate-fade-in">
           {recent.loading ? (
             <div className="p-5 space-y-2">
               {[0, 1, 2].map((i) => (
