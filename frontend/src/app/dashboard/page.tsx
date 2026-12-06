@@ -36,7 +36,7 @@ import { Badge, Button, Card, CardHeader, Skeleton, Stat } from '@/components/ui
 import { EmptyState, ErrorState, PageHeader } from '@/components/states';
 import { CHART_COLORS, ChartTooltip, axisProps, gridProps, useChartMotion } from '@/components/charts';
 import { AiOrb, AnimatedNumber, Reveal } from '@/components/glass';
-import { FinancialHeroArt, Sparkline } from '@/components/graphics';
+import { HeroGraphic, Sparkline } from '@/components/graphics';
 
 interface SummaryData {
   currency: string;
@@ -247,8 +247,8 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       {/* Hero: numbers sit on the static left side; motion stays on the right */}
-      <section className="ocean-panel relative overflow-hidden rounded-[26px] shadow-[var(--shadow-pop)] animate-fade-up">
-        <FinancialHeroArt className="absolute inset-y-0 right-0 h-full w-[62%] opacity-90 [mask-image:linear-gradient(90deg,transparent,black_35%)]" />
+      <section className="midnight-panel relative overflow-hidden rounded-[26px] shadow-[var(--shadow-pop)] animate-fade-up">
+        <HeroGraphic className="inset-y-0 right-0 w-[64%] [mask-image:linear-gradient(90deg,transparent,black_30%)]" />
         <div className="relative px-6 sm:px-8 py-7 sm:py-8 max-w-[560px]">
           <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-sky-200/80">
             {greeting()}

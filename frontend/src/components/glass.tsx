@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * Ocean Glass primitives: glass materials, the pointer-reactive specular
- * highlight, viewport reveal, and an animated number for KPI values.
+ * Midnight primitives: panel materials, card tilt, viewport reveal, and an
+ * animated number for KPI values.
  * Every effect checks reduced motion; glass falls back to opaque surfaces
  * through CSS (see globals.css).
  */
@@ -33,49 +33,8 @@ export function prefersReducedMotion() {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Pointer-reactive specular highlight                                         */
+/* Pointer tilt                                                                */
 /* -------------------------------------------------------------------------- */
-
-/**
- * Moves a small, low-opacity radial highlight with the pointer. Fine pointers
- * only; disabled for touch and reduced motion. Updates CSS variables inside a
- * requestAnimationFrame, so there is at most one style write per frame.
- */
-export function useSpecular<T extends HTMLElement>() {
-  const ref = useRef<T>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof window === 'undefined') return;
-    const fine = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-    if (!fine || prefersReducedMotion()) return;
-    let frame = 0;
-    let x = 0;
-    let y = 0;
-    const write = () => {
-      frame = 0;
-      el.style.setProperty('--mx', `${x}px`);
-      el.style.setProperty('--my', `${y}px`);
-    };
-    const onMove = (e: PointerEvent) => {
-      const r = el.getBoundingClientRect();
-      x = e.clientX - r.left;
-      y = e.clientY - r.top;
-      if (!frame) frame = requestAnimationFrame(write);
-    };
-    const onEnter = () => el.setAttribute('data-pointer', 'on');
-    const onLeave = () => el.setAttribute('data-pointer', 'off');
-    el.addEventListener('pointermove', onMove);
-    el.addEventListener('pointerenter', onEnter);
-    el.addEventListener('pointerleave', onLeave);
-    return () => {
-      if (frame) cancelAnimationFrame(frame);
-      el.removeEventListener('pointermove', onMove);
-      el.removeEventListener('pointerenter', onEnter);
-      el.removeEventListener('pointerleave', onLeave);
-    };
-  }, []);
-  return ref;
-}
 
 /**
  * Pointer tilt for a physical object (the bank card face). Writes rotation
@@ -143,20 +102,16 @@ export function GlassPanel({
   className,
   variant = 'regular',
   specular = true,
-  pointer = false,
   ...rest
 }: {
   children: React.ReactNode;
   className?: string;
   variant?: GlassVariant;
   specular?: boolean;
-  pointer?: boolean;
 } & React.HTMLAttributes<HTMLDivElement>) {
-  const ref = useSpecular<HTMLDivElement>();
   return (
     <div
-      ref={pointer ? ref : undefined}
-      className={cn(VARIANT[variant], specular && 'glass-specular', pointer && 'glass-pointer', className)}
+      className={cn(VARIANT[variant], specular && 'glass-specular', className)}
       {...rest}
     >
       {children}
@@ -327,7 +282,7 @@ export function AiOrb({ size = 28, active = false, className }: { size?: number;
     >
       <span
         className={cn('absolute inset-0 rounded-full brand-gradient', active && 'orb')}
-        style={{ boxShadow: '0 0 18px rgba(69,184,238,0.55), inset 0 1px 1px rgba(255,255,255,0.6)' }}
+        style={{ boxShadow: '0 0 18px rgba(90,130,255,0.55), inset 0 1px 1px rgba(255,255,255,0.6)' }}
       />
       <span
         className="absolute rounded-full bg-white/70 blur-[2px]"

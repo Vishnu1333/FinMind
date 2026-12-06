@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
   Camera,
@@ -17,7 +18,6 @@ import {
   ShieldAlert,
   ShieldCheck,
   Square,
-  Volume2,
   X,
   XCircle,
 } from 'lucide-react';
@@ -35,20 +35,6 @@ import { prepareImage, usableVoices } from '@/lib/multimodal';
 // ---------------------------------------------------------------- waveform
 
 /** Live input level as animated bars (real microphone RMS, not decoration). */
-export function Waveform({ levels, active, className }: { levels: number[]; active: boolean; className?: string }) {
-  return (
-    <div className={cn('flex items-center gap-[3px] h-7', className)} aria-hidden>
-      {levels.map((l, i) => (
-        <span
-          key={i}
-          className={cn('w-[3px] rounded-full transition-[height] duration-75', active ? 'bg-primary-500' : 'bg-ink-300')}
-          style={{ height: `${Math.max(12, Math.min(100, l * 900))}%` }}
-        />
-      ))}
-    </div>
-  );
-}
-
 // ------------------------------------------------------------ camera modal
 
 export function CameraModal({ open, onClose, onCapture }: {
@@ -523,59 +509,253 @@ const LIVE_LABEL: Record<LiveState, string> = {
   error: 'Unavailable',
 };
 
-export function VoiceBar({
+/**
+ * Flowing light wave for the voice panel, drawn on a canvas. It follows the
+ * microphone level while listening, swells while FinMind speaks, and settles
+ * to a calm line otherwise. Reads the level from a ref every frame, so audio
+ * never re-renders React; paused when the tab is hidden (rAF stops).
+ */
+function VoiceWave({ levelRef, state }: { levelRef: React.RefObject<number>; state: LiveState | 'transcribing' }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const stateRef = useRef(state);
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    let w = 0;
+    let h = 0;
+    const resize = () => {
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      w = canvas.clientWidth;
+      h = canvas.clientHeight;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resize();
+    const ro = new ResizeObserver(resize);
+    ro.observe(canvas);
+
+    // [colour, width, frequency, speed, phase, amplitude share]
+    const LINES: [string, number, number, number, number, number][] = [
+      ['rgba(80,120,255,0.55)', 1.4, 1.6, 0.9, 0.0, 0.95],
+      ['rgba(120,170,255,0.6)', 1.2, 2.3, -1.3, 1.7, 0.75],
+      ['rgba(70,100,240,0.5)', 1.6, 1.15, 0.6, 3.1, 1.0],
+      ['rgba(170,205,255,0.55)', 1.0, 2.9, 1.7, 4.4, 0.55],
+      ['rgba(255,255,255,0.95)', 2.0, 1.9, 1.1, 2.2, 0.7],
+    ];
+    let amp = 0.08;
+    let frame = 0;
+    const start = performance.now();
+    const draw = (now: number) => {
+      const t = (now - start) / 1000;
+      const s = stateRef.current;
+      const level = levelRef.current ?? 0;
+      const target =
+        s === 'listening'
+          ? 0.1 + Math.min(0.9, level * 14)
+          : s === 'speaking'
+            ? 0.55 + 0.25 * Math.sin(t * 5.3) * Math.sin(t * 2.1)
+            : s === 'thinking' || s === 'transcribing' || s === 'connecting'
+              ? 0.18 + 0.06 * Math.sin(t * 3)
+              : 0.06;
+      amp += (target - amp) * 0.12;
+      ctx.clearRect(0, 0, w, h);
+      ctx.globalCompositeOperation = 'lighter';
+      const mid = h / 2;
+      const maxA = h * 0.42;
+      for (const [color, lw, freq, speed, phase, share] of LINES) {
+        ctx.beginPath();
+        for (let x = 0; x <= w; x += 3) {
+          const u = x / w;
+          const env = Math.pow(Math.sin(Math.PI * u), 2.2);
+          const y = mid + Math.sin(u * Math.PI * 2 * freq + phase + t * speed * 2) * maxA * amp * share * env;
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        // soft halo pass, then the crisp line
+        ctx.strokeStyle = color.replace(/[\d.]+\)$/, '0.12)');
+        ctx.lineWidth = lw * 5;
+        ctx.stroke();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lw;
+        ctx.stroke();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+      if (!reduced) frame = requestAnimationFrame(draw);
+    };
+    frame = requestAnimationFrame(draw);
+    return () => {
+      cancelAnimationFrame(frame);
+      ro.disconnect();
+    };
+  }, [levelRef]);
+
+  return <canvas ref={canvasRef} className="w-full h-32 block" aria-hidden />;
+}
+
+/** Caption with the newest words lit and earlier words dimmed (or the word being spoken lit). */
+function VoiceCaption({ text, charIndex, active }: { text: string; charIndex: number | null; active: boolean }) {
+  // Keep the tail so a long answer still shows its newest words.
+  const cut = text.length > 220 ? text.indexOf(' ', text.length - 220) + 1 : 0;
+  const parts = text.slice(cut).split(/(\s+)/);
+  const starts = parts.reduce<number[]>((acc, w, i) => [...acc, i === 0 ? cut : acc[i - 1] + parts[i - 1].length], []);
+  const words = parts;
+  const lastWord = words.length - 1 - [...words].reverse().findIndex((w) => w.trim());
+  return (
+    <p className="text-[21px] sm:text-[23px] leading-[1.32] font-medium tracking-[-0.01em]">
+      {cut > 0 && <span className="text-[#8d9bc0]">… </span>}
+      {words.map((w, i) => {
+        if (!w.trim()) return w;
+        const start = starts[i];
+        const lit =
+          charIndex !== null ? charIndex >= start && charIndex < start + w.length : i >= lastWord - 1;
+        return (
+          <span key={i} className={cn('voice-word', lit ? 'text-white' : 'text-[#8d9bc0]')}>
+            {w}
+          </span>
+        );
+      })}
+      {active && (
+        <span className="inline-flex gap-1 ml-1.5 align-middle" aria-hidden>
+          <span className="typing-dot w-1.5 h-1.5 rounded-full bg-white" />
+          <span className="typing-dot w-1 h-1 rounded-full bg-white/70" />
+          <span className="typing-dot w-[3px] h-[3px] rounded-full bg-white/50" />
+        </span>
+      )}
+    </p>
+  );
+}
+
+/**
+ * Full-screen voice panel used by dictation, voice conversation and Live
+ * voice: the latest words, a light wave driven by the mic, and one large
+ * control. Escape or the close button ends the session.
+ */
+export function VoicePanel({
   mode,
   state,
-  levels,
+  levelRef,
+  caption,
   seconds,
   maxSeconds,
   note,
   onInterrupt,
   onEnd,
+  onCancel,
 }: {
   mode: 'dictate' | 'conversation' | 'live';
   state: LiveState | 'transcribing';
-  levels: number[];
+  levelRef: React.RefObject<number>;
+  caption: { who: string | null; text: string; charIndex: number | null; active: boolean };
   seconds: number;
   maxSeconds?: number;
   note?: string;
   onInterrupt?: () => void;
   onEnd: () => void;
+  /** Close without finishing (dictation is discarded, a conversation ends). */
+  onCancel: () => void;
 }) {
   const label = state === 'transcribing' ? 'Transcribing…' : LIVE_LABEL[state as LiveState];
   const mm = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="glass glass-strong glass-specular rounded-[22px] px-4 py-3 mb-2 flex items-center gap-3 animate-fade-up"
-    >
-      <span
-        className={cn(
-          'w-9 h-9 rounded-full flex items-center justify-center shrink-0',
-          state === 'speaking' ? 'bg-accent-600 text-white' : state === 'listening' ? 'bg-primary-600 text-white voice-pulse' : 'bg-surface-soft text-primary-600',
-        )}
-      >
-        {state === 'speaking' ? <Volume2 className="w-4 h-4" /> : state === 'connecting' || state === 'thinking' || state === 'transcribing' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Mic className="w-4 h-4" />}
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="text-[13px] font-semibold text-ink-900">
-          {mode === 'live' ? 'Live voice' : mode === 'conversation' ? 'Voice conversation' : 'Dictation'} · {label}
-        </p>
-        <p className="text-[11px] text-ink-500 tabular truncate">
-          {mm(seconds)}{maxSeconds ? ` / ${mm(maxSeconds)}` : ''}{note ? ` · ${note}` : ''}
-        </p>
+  const title = mode === 'live' ? 'Live voice' : mode === 'conversation' ? 'Voice conversation' : 'Dictation';
+  const busy = state === 'connecting' || state === 'thinking' || state === 'transcribing';
+  const canInterrupt = !!onInterrupt && state === 'speaking';
+  const endRef = useRef(onCancel);
+  useEffect(() => {
+    endRef.current = onCancel;
+  }, [onCancel]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') endRef.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const primary = canInterrupt ? onInterrupt : onEnd;
+  const hint = canInterrupt ? 'Tap to interrupt' : mode === 'dictate' ? 'Tap when you are done' : 'Tap to end';
+
+  // Portalled to <body>: an animated (transformed) ancestor would otherwise trap position: fixed.
+  return createPortal(
+    <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-[80] flex items-center justify-center overflow-hidden animate-fade-in">
+      <div className="absolute inset-0 voice-scrim" onClick={onCancel} aria-hidden />
+      <div className="voice-arc pointer-events-none" aria-hidden />
+
+      <div className="absolute top-4 left-4 right-4 flex items-center justify-between pointer-events-none">
+        <span className="inline-flex items-center gap-2 h-8 px-3.5 rounded-full border border-white/12 bg-white/[0.04] text-[12.5px] font-medium text-white/85">
+          <span className={cn('w-1.5 h-1.5 rounded-full', state === 'error' ? 'bg-negative-500' : 'bg-[#7ea0ff]')} />
+          {title}
+        </span>
+        <span className="inline-flex items-center h-8 px-3.5 rounded-full border border-white/12 bg-white/[0.04] text-[12.5px] font-medium text-white/85 tabular">
+          {mm(seconds)}
+          {maxSeconds ? ` / ${mm(maxSeconds)}` : ''}
+        </span>
       </div>
-      <Waveform levels={levels} active={state === 'listening'} className="hidden sm:flex" />
-      {onInterrupt && state === 'speaking' && (
-        <Button size="sm" variant="secondary" onClick={onInterrupt} className="gap-1.5">
-          <Square className="w-3.5 h-3.5" /> Interrupt
-        </Button>
-      )}
-      <Button size="sm" variant={mode === 'dictate' ? 'primary' : 'danger'} onClick={onEnd} className="gap-1.5">
-        {mode === 'dictate' ? <><Check className="w-3.5 h-3.5" /> Done</> : <><PhoneOff className="w-3.5 h-3.5" /> End</>}
-      </Button>
-    </div>
+
+      <div className="voice-card relative w-[min(380px,92vw)] h-[min(540px,82vh)] rounded-[30px] overflow-hidden flex flex-col">
+        <div className="dot-field absolute inset-x-0 bottom-0 h-1/2 pointer-events-none" aria-hidden />
+        <button
+          type="button"
+          onClick={onCancel}
+          aria-label={mode === 'dictate' ? 'Cancel dictation' : `End ${title.toLowerCase()}`}
+          className="absolute top-4 right-4 z-10 w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
+        >
+          <X className="w-4 h-4" />
+        </button>
+
+        <div className="relative px-6 pt-6 pr-16">
+          <p role="status" aria-live="polite" className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#9db2ff]">
+            {caption.who ? `${caption.who} · ` : ''}
+            {label}
+          </p>
+        </div>
+        <div className="relative px-6 pt-3 flex-1 min-h-0 overflow-hidden" aria-live="polite">
+          <VoiceCaption text={caption.text} charIndex={caption.charIndex} active={caption.active && !busy} />
+        </div>
+
+        <div className="relative -mx-2">
+          <VoiceWave levelRef={levelRef} state={state} />
+        </div>
+
+        <div className="relative flex flex-col items-center gap-2.5 pt-3 pb-6">
+          <button
+            type="button"
+            onClick={primary}
+            aria-label={hint}
+            className="voice-mic relative w-16 h-16 rounded-full bg-white text-[#0b1530] flex items-center justify-center"
+          >
+            {state === 'listening' && (
+              <>
+                <span className="voice-mic-ring" aria-hidden />
+                <span className="voice-mic-ring" aria-hidden />
+              </>
+            )}
+            {canInterrupt ? (
+              <Square className="w-5 h-5 fill-current" />
+            ) : busy ? (
+              <Loader2 className="w-6 h-6 animate-spin" />
+            ) : mode === 'dictate' ? (
+              <Check className="w-6 h-6" />
+            ) : state === 'listening' ? (
+              <Mic className="w-6 h-6" />
+            ) : (
+              <PhoneOff className="w-5 h-5" />
+            )}
+          </button>
+          <p className="text-[11.5px] text-white/60 text-center px-6 truncate max-w-full">
+            {hint}
+            {note ? ` · ${note}` : ''}
+          </p>
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 }
 

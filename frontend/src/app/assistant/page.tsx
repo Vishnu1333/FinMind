@@ -26,7 +26,7 @@ import {
 import { api, apiErrorMessage } from '@/lib/api';
 import { ASK_HANDOFF_KEY } from '@/lib/nav';
 import { Badge, Button, Card, Toggle, cn } from '@/components/ui';
-import { AiOrb, useSpecular } from '@/components/glass';
+import { AiOrb } from '@/components/glass';
 import RouteDiagram from '@/components/RouteDiagram';
 import {
   AttachmentChip,
@@ -35,7 +35,7 @@ import {
   PhotoSearchCard,
   SpeechSettings,
   VisionCard,
-  VoiceBar,
+  VoicePanel,
 } from '@/components/assistant/media';
 import {
   ACCEPTED_IMAGE_TYPES,
@@ -172,7 +172,6 @@ function nextId() {
   seq += 1;
   return Date.now() * 1000 + (seq % 1000);
 }
-const LEVELS = 16;
 
 function StepCard({ step }: { step: Step }) {
   return (
@@ -349,7 +348,9 @@ export default function AssistantPage() {
   const [lang, setLang] = useState<Lang>('en');
   const [voiceMode, setVoiceMode] = useState<VoiceMode | null>(null);
   const [voiceState, setVoiceState] = useState<LiveState | 'transcribing'>('idle');
-  const [levels, setLevels] = useState<number[]>(() => Array(LEVELS).fill(0));
+  // Mic level lives in a ref: the wave reads it every frame, so audio chunks never re-render the page.
+  const levelRef = useRef(0);
+  const [voiceFrom, setVoiceFrom] = useState(0);
   const [voiceSeconds, setVoiceSeconds] = useState(0);
   const [voiceNote, setVoiceNote] = useState('');
   const [dictated, setDictated] = useState<{ text: string; english: string; language: string } | null>(null);
@@ -361,7 +362,6 @@ export default function AssistantPage() {
   const [liveMax, setLiveMax] = useState<number | undefined>(undefined);
 
   const endRef = useRef<HTMLDivElement>(null);
-  const dockRef = useSpecular<HTMLFormElement>();
   const handoffDone = useRef(false);
   const micRef = useRef<{ stop: () => void } | null>(null);
   const liveRef = useRef<LiveVoiceClient | null>(null);
@@ -436,7 +436,7 @@ export default function AssistantPage() {
   }, [messages, isTyping]);
 
   const pushLevel = useCallback((l: number) => {
-    setLevels((prev) => [...prev.slice(1), l]);
+    levelRef.current = l;
   }, []);
 
   const addMessage = (m: Omit<Message, 'id'>, id = nextId()) => {
@@ -554,6 +554,23 @@ export default function AssistantPage() {
   };
 
   // ------------------------------------------------------------ voice: shared
+  // What the voice panel shows: the latest turn of this voice session.
+  const voiceTurn = voiceMode && voiceMode !== 'dictate' ? [...messages].reverse().find((m) => m.id > voiceFrom && m.content) : undefined;
+  const voiceCaption = {
+    who: voiceTurn ? (voiceTurn.role === 'user' ? 'You' : 'FinMind') : null,
+    text:
+      voiceMode === 'dictate'
+        ? voiceState === 'transcribing'
+          ? 'Turning your words into text…'
+          : `I'm listening. Speak in ${lang === 'te' ? 'Telugu' : lang === 'auto' ? 'English or Telugu' : 'English'}, then tap to finish.`
+        : voiceTurn
+          ? voiceTurn.content
+          : voiceState === 'connecting'
+            ? 'Connecting your voice session…'
+            : 'Hi, I am listening. Ask about your balance, spending or cash flow.',
+    charIndex: voiceTurn && speakingId === voiceTurn.id ? charIndex : null,
+    active: voiceTurn ? voiceTurn.partial === true || voiceState === 'listening' : true,
+  };
   const privacyBlocksVoice = privacy && caps !== null && !caps.local.transcription;
 
   const stopVoice = useCallback((note?: string) => {
@@ -565,7 +582,7 @@ export default function AssistantPage() {
     modeRef.current = null;
     setVoiceMode(null);
     setVoiceState('idle');
-    setLevels(Array(LEVELS).fill(0));
+    levelRef.current = 0;
     setSpeakingId(null);
   }, []);
 
@@ -627,6 +644,7 @@ export default function AssistantPage() {
     };
     try {
       modeRef.current = 'dictate';
+      setVoiceFrom(nextId());
       setVoiceMode('dictate');
       setVoiceState('connecting');
       setVoiceNote(lang === 'te' ? 'Telugu' : lang === 'auto' ? 'auto-detect' : 'English');
@@ -693,6 +711,7 @@ export default function AssistantPage() {
     setError('');
     try {
       modeRef.current = 'conversation';
+      setVoiceFrom(nextId());
       setVoiceMode('conversation');
       setVoiceState('connecting');
       setVoiceNote('record → transcribe → answer → speak');
@@ -772,6 +791,7 @@ export default function AssistantPage() {
     });
     liveRef.current = client;
     modeRef.current = 'live';
+    setVoiceFrom(nextId());
     setVoiceMode('live');
     try {
       await client.start();
@@ -929,7 +949,7 @@ export default function AssistantPage() {
         }}
       >
         {/* Header */}
-        <div className="ocean-panel rounded-[24px] px-5 sm:px-6 py-5 mb-4 relative overflow-hidden shadow-[var(--shadow-pop)]">
+        <div className="midnight-panel rounded-[24px] px-5 sm:px-6 py-5 mb-4 relative overflow-hidden shadow-[var(--shadow-pop)]">
           <div className="hero-glow absolute -top-16 -right-10 w-64 h-64 rounded-full opacity-40 blur-3xl" aria-hidden />
           <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3.5">
@@ -1046,10 +1066,11 @@ export default function AssistantPage() {
         )}
 
         {voiceMode && (
-          <VoiceBar
+          <VoicePanel
             mode={voiceMode}
             state={voiceState}
-            levels={levels}
+            levelRef={levelRef}
+            caption={voiceCaption}
             seconds={voiceSeconds}
             maxSeconds={voiceMode === 'live' ? liveMax : voiceMode === 'dictate' ? 60 : undefined}
             note={voiceNote}
@@ -1064,6 +1085,7 @@ export default function AssistantPage() {
                     }
                   : undefined
             }
+            onCancel={() => stopVoice(voiceMode === 'dictate' ? 'Dictation cancelled' : undefined)}
             onEnd={() => {
               if (voiceMode === 'dictate') {
                 (micRef.current as { finish?: () => void } | null)?.finish?.();
@@ -1105,12 +1127,11 @@ export default function AssistantPage() {
 
         {/* Glass command dock */}
         <form
-          ref={dockRef}
           onSubmit={(e) => {
             e.preventDefault();
             onSubmit();
           }}
-          className="glass glass-strong glass-specular glass-pointer rounded-[22px] p-2 flex items-center gap-1.5 relative"
+          className="glass glass-strong glass-specular rounded-[22px] p-2 flex items-center gap-1.5 relative"
         >
           <input
             ref={fileRef}

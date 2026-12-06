@@ -17,8 +17,8 @@ import {
 } from 'lucide-react';
 import ThemeToggle from '@/components/ThemeToggle';
 import CommandPalette from '@/components/CommandPalette';
-import { OceanBackdrop } from '@/components/graphics';
-import { AiOrb, useSpecular } from '@/components/glass';
+import { AmbientBackdrop } from '@/components/graphics';
+import { AiOrb } from '@/components/glass';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { NAV_SECTIONS, PAGE_TITLES, type NavItem } from '@/lib/nav';
@@ -29,7 +29,7 @@ const SIDEBAR_KEY = 'finmind-sidebar';
 function Wordmark({ collapsed = false }: { collapsed?: boolean }) {
   return (
     <Link href="/dashboard" className="flex items-center gap-2.5 px-1 focus-ring rounded-xl" aria-label="FinMind dashboard">
-      <span className="relative w-9 h-9 rounded-[12px] brand-gradient flex items-center justify-center shadow-[0_4px_14px_rgba(40,120,232,0.4),inset_0_1px_0_rgba(255,255,255,0.45)] shrink-0">
+      <span className="relative w-9 h-9 rounded-[12px] brand-gradient flex items-center justify-center shadow-[0_4px_14px_rgba(51,88,230,0.45),inset_0_1px_0_rgba(255,255,255,0.45)] shrink-0">
         <Sparkles className="w-[18px] h-[18px] text-white" />
       </span>
       <span
@@ -135,7 +135,7 @@ function SidebarNav({
       {puck && (
         <span
           aria-hidden
-          className="glass-tinted glass-specular absolute left-3 right-3 rounded-xl !shadow-[inset_0_1px_0_var(--glass-top-highlight),0_4px_14px_-4px_rgba(40,120,232,0.35)] transition-[transform,height] duration-[420ms] ease-[var(--ease-spring)]"
+          className="glass-tinted glass-specular absolute left-3 right-3 rounded-xl !shadow-[inset_0_1px_0_var(--glass-top-highlight),0_4px_14px_-4px_rgba(51,88,230,0.35)] transition-[transform,height] duration-[420ms] ease-[var(--ease-spring)]"
           style={{ top: 0, height: puck.height, transform: `translateY(${puck.top}px)` }}
         />
       )}
@@ -168,12 +168,10 @@ function SidebarNav({
 }
 
 function AskLauncher() {
-  const ref = useSpecular<HTMLAnchorElement>();
   return (
     <Link
-      ref={ref}
       href="/assistant"
-      className="glass-tinted glass-specular glass-pointer press focus-ring hidden sm:flex items-center gap-2 h-9 pl-1.5 pr-3.5 rounded-full text-[13px] font-semibold text-primary-700 dark:text-ink-950"
+      className="glass-tinted glass-specular press focus-ring hidden sm:flex items-center gap-2 h-9 pl-1.5 pr-3.5 rounded-full text-[13px] font-semibold text-primary-700 dark:text-ink-950"
     >
       <AiOrb size={24} />
       Ask FinMind AI
@@ -309,7 +307,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-canvas">
-        <OceanBackdrop />
+        <AmbientBackdrop />
         <div className="relative flex items-center gap-3 text-ink-500">
           <AiOrb size={30} active />
           <span className="text-sm font-medium">Loading FinMind…</span>
@@ -325,7 +323,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-canvas">
-      <OceanBackdrop />
+      <AmbientBackdrop />
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[70] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-surface focus:text-ink-950 focus:shadow-[var(--shadow-pop)]"

@@ -9,8 +9,8 @@ const inter = Inter({ subsets: ['latin'] });
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f4f8fc' },
-    { media: '(prefers-color-scheme: dark)', color: '#071321' },
+    { media: '(prefers-color-scheme: light)', color: '#f4f6fb' },
+    { media: '(prefers-color-scheme: dark)', color: '#050a17' },
   ],
 };
 

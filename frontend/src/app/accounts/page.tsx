@@ -42,7 +42,7 @@ function AccountCard({ account }: { account: Account }) {
         aria-expanded={open}
       >
         <div className="flex items-start justify-between gap-3">
-          <span className="w-11 h-11 rounded-[14px] brand-gradient text-white flex items-center justify-center shadow-[0_6px_16px_-4px_rgba(40,120,232,0.5),inset_0_1px_0_rgba(255,255,255,0.4)]">
+          <span className="w-11 h-11 rounded-[14px] brand-gradient text-white flex items-center justify-center shadow-[0_6px_16px_-4px_rgba(51,88,230,0.5),inset_0_1px_0_rgba(255,255,255,0.4)]">
             {account.name.toLowerCase().includes('saving') ? (
               <Landmark className="w-5 h-5" />
             ) : (

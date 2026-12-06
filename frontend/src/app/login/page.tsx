@@ -1,6 +1,6 @@
 'use client';
 
-import { FinancialHeroArt, OceanBackdrop } from '@/components/graphics';
+import { AmbientBackdrop, FloatingCards, HeroGraphic } from '@/components/graphics';
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -64,10 +64,11 @@ export default function LoginPage() {
 
   return (
     <div className="relative min-h-screen flex flex-col lg:flex-row bg-canvas">
-      <OceanBackdrop />
+      <AmbientBackdrop />
       {/* Brand panel */}
-      <div className="hidden lg:flex w-[46%] ocean-panel relative overflow-hidden flex-col justify-between p-12 m-3 rounded-[28px] shadow-[var(--shadow-pop)]">
-        <FinancialHeroArt className="absolute bottom-0 left-0 w-full h-[46%] opacity-80" />
+      <div className="hidden lg:flex w-[46%] midnight-panel relative overflow-hidden flex-col justify-between p-12 m-3 rounded-[28px] shadow-[var(--shadow-pop)]">
+        <HeroGraphic className="inset-x-0 bottom-0 h-[46%]" />
+        <FloatingCards className="right-[12%] top-[13%]" />
         <div
           className="hero-glow absolute -top-40 -right-40 w-[480px] h-[480px] rounded-full opacity-35 blur-3xl"
           aria-hidden

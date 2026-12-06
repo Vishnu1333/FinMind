@@ -1,6 +1,6 @@
 'use client';
 
-import { OceanBackdrop } from '@/components/graphics';
+import { AmbientBackdrop } from '@/components/graphics';
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -67,7 +67,7 @@ export default function RegisterPage() {
 
   return (
     <div className="relative min-h-screen flex items-center justify-center px-6 py-16 bg-canvas">
-      <OceanBackdrop />
+      <AmbientBackdrop />
       <div className="glass glass-strong glass-specular relative w-full max-w-[460px] rounded-[26px] p-8 sm:p-10 animate-dialog">
         <div className="flex items-center gap-2.5 mb-10">
           <span className="w-9 h-9 rounded-xl brand-gradient flex items-center justify-center">

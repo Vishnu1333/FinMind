@@ -29,7 +29,7 @@ function CardVisual({ card, onBlock }: { card: CardItem; onBlock: (card: CardIte
       {/* Card face */}
       <div
         className={`relative h-52 p-6 flex flex-col justify-between ${
-          blocked ? 'bg-navy-700 grayscale-[0.4]' : 'ocean-panel'
+          blocked ? 'bg-navy-700 grayscale-[0.4]' : 'midnight-panel'
         }`}
       >
         {!blocked && <div className="holo" aria-hidden />}
