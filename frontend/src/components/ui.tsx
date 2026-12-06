@@ -176,14 +176,16 @@ export function Toggle({
   onChange,
   label,
   description,
+  disabled = false,
 }: {
   checked: boolean;
   onChange: (value: boolean) => void;
   label: string;
   description?: string;
+  disabled?: boolean;
 }) {
   return (
-    <label className="flex items-center justify-between gap-4 cursor-pointer select-none">
+    <label className={cn('flex items-center justify-between gap-4 select-none', disabled ? 'opacity-55 cursor-not-allowed' : 'cursor-pointer')}>
       <span>
         <span className="text-sm font-medium text-ink-900">{label}</span>
         {description && <span className="block text-[12.5px] text-ink-500">{description}</span>}
@@ -192,6 +194,7 @@ export function Toggle({
         type="button"
         role="switch"
         aria-checked={checked}
+        disabled={disabled}
         onClick={() => onChange(!checked)}
         className={cn(
           'focus-ring relative w-11 h-6 rounded-full transition-colors duration-200 shrink-0',

@@ -59,7 +59,9 @@ def gemini_calls(monkeypatch):
 
     def fake_agent(**kwargs):
         calls.append(kwargs)
-        return {"response": "explained", "grounded": True, "steps": [], "provider": "gemini"}
+        # A realistic Gemini turn: it called a FinMind tool and explained the result.
+        step = {"tool": "analyze_spending", "kind": "CALCULATION", "text_lines": ["Total spending: RM 100.00"]}
+        return {"response": "explained", "grounded": True, "steps": [step], "provider": "gemini"}
 
     monkeypatch.setattr(orch_mod, "run_gemini_agent", fake_agent)
     monkeypatch.delenv("FINMIND_DISABLE_LLM_AGENT", raising=False)

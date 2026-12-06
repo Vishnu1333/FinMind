@@ -125,6 +125,29 @@ The API is under `/banking` (`backend/app/api/banking.py`); tests are in `backen
 
 `mobile/` holds the FinMind app for iPhone and Android, built with Expo. It has Home, Payments, Budgets, Assistant, Cards, Transactions and Notifications, all running on the same backend. To try it on your phone with Expo Go, see `mobile/README.md`.
 
+## How FinMind AI answers
+
+Every question is first put into one route: business data, financial reasoning, a financial action, uploaded documents, current public information, general knowledge, small talk, or out of scope. The route decides what may answer it:
+
+* **Your business data** comes only from FinMind's tools, scoped to your business. If Gemini answers a business question without checking any data, that answer is discarded and the verified tool report (or an honest "couldn't verify") is shown instead.
+* **Current information** (release dates, exchange rates, regulations, news) is answered from a real web search with numbered citations. Citations that don't match a retrieved page are removed, differing dates between sources are pointed out, and an answer with no supporting source is reported as unverified. Only the question is sent to the search provider, never business records.
+* **General knowledge** is answered by Gemini and labelled as an unverified model response.
+* **Private mode** never uses web search or a cloud AI.
+
+Each answer shows where it came from: Verified business data, AI explanation, Web verified, Unverified model response, Private local response, Policy response or Could not verify.
+
+Web search settings (server-side only):
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `WEB_SEARCH_ENABLED` | `true` | Turn web search off completely |
+| `WEB_SEARCH_PROVIDER` | `auto` | `gemini` (Google Search grounding with `GEMINI_API_KEY`), `brave` (`BRAVE_SEARCH_API_KEY`), or `auto` (Brave if its key is set, else Gemini) |
+| `WEB_SEARCH_MAX_PER_HOUR` | `30` | Searches per user per hour |
+| `WEB_SEARCH_TIMEOUT_SECONDS` | `15` | Time limit for one search |
+| `WEB_SEARCH_REGION` | `Malaysia` | Region whose dates are given first |
+
+Google Search grounding needs a Gemini plan that includes grounded requests; on a plan without it, FinMind says the search limit was reached instead of guessing.
+
 ## Voice and photos
 
 FinMind AI accepts voice (dictation, voice conversation, and Gemini Live when `GEMINI_LIVE_ENABLED=true`) and photos (upload, drag-and-drop, camera, Search with Photo). The Gemini key stays on the server; Live voice uses single-use tokens issued by the backend. Privacy mode never sends audio or images to the cloud.

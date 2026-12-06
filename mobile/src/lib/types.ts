@@ -59,12 +59,41 @@ export interface Notification {
   severity: string;
 }
 
+export interface Citation {
+  index: number;
+  title: string;
+  url: string;
+  source?: string | null;
+  published_date?: string | null;
+}
+
+export interface Provenance {
+  type:
+    | 'verified_data'
+    | 'ai_explanation'
+    | 'web_verified'
+    | 'unverified_model'
+    | 'local_model'
+    | 'deterministic_fallback'
+    | 'policy'
+    | 'unable_to_verify';
+  label: string;
+  source: string;
+  verified: string[];
+  citations: Citation[];
+  notes: string[];
+  checked_at: string;
+  region?: string | null;
+}
+
 export interface AssistantReply {
   response: string;
   grounded: boolean;
   provider: string;
   refused: boolean;
   route?: string | null;
+  route_class?: string | null;
+  provenance?: Provenance | null;
 }
 
 export interface Account {

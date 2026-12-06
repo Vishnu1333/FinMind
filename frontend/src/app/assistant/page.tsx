@@ -6,7 +6,9 @@ import {
   Camera,
   Check,
   Cloud,
+  ExternalLink,
   FileSearch,
+  Globe,
   ImagePlus,
   Lock,
   Mic,
@@ -17,6 +19,8 @@ import {
   Settings2,
   ShieldAlert,
   ShieldCheck,
+  ShieldQuestion,
+  Sparkles,
   Square,
   Trash2,
   User,
@@ -71,6 +75,36 @@ interface PendingAction {
   card_id: number;
 }
 
+interface Citation {
+  index: number;
+  title: string;
+  url: string;
+  source?: string | null;
+  published_date?: string | null;
+}
+
+/** Where an answer came from, as reported by the server. */
+interface Provenance {
+  type:
+    | 'verified_data'
+    | 'ai_explanation'
+    | 'web_verified'
+    | 'unverified_model'
+    | 'local_model'
+    | 'deterministic_fallback'
+    | 'policy'
+    | 'unable_to_verify';
+  label: string;
+  source: string;
+  verified: string[];
+  citations: Citation[];
+  notes: string[];
+  search_queries: string[];
+  search_provider?: string | null;
+  region?: string | null;
+  checked_at: string;
+}
+
 interface AssistantReply {
   response: string;
   grounded: boolean;
@@ -81,6 +115,8 @@ interface AssistantReply {
   actions: PendingAction[];
   steps: Step[];
   route?: string | null;
+  route_class?: string | null;
+  provenance?: Provenance | null;
   latency_ms?: number | null;
 }
 
@@ -95,6 +131,8 @@ interface Message {
   refused?: boolean;
   acted?: boolean;
   route?: string | null;
+  routeClass?: string | null;
+  provenance?: Provenance | null;
   latencyMs?: number | null;
   /** user: how it was entered */
   via?: 'voice' | 'live';
@@ -127,7 +165,8 @@ const MENU: { key: MenuKey; icon: typeof Camera; label: string; hint: string }[]
 
 /** How an answer was produced, as reported by the backend (`route`). */
 function routeLabel(m: Message): string {
-  if (m.live) return 'Live voice · figures from verified backend tools';
+  if (m.provenance) return m.provenance.label;
+  if (m.live) return 'Live voice (Gemini Live) · not independently verified';
   if (m.vision) return 'Read from your photo · unverified until you confirm';
   if (m.search) return 'Search with Photo · your documents only';
   switch (m.route) {
@@ -212,6 +251,95 @@ function SpokenText({ text, charIndex }: { text: string; charIndex: number | nul
   );
 }
 
+/** The short, professional source label shown under each answer. */
+const SOURCE: Record<Provenance['type'], { text: string; icon: typeof ShieldCheck; tone: string }> = {
+  verified_data: { text: 'Verified business data', icon: ShieldCheck, tone: 'text-positive-600' },
+  deterministic_fallback: { text: 'Verified business data', icon: ShieldCheck, tone: 'text-positive-600' },
+  ai_explanation: { text: 'AI explanation', icon: Sparkles, tone: 'text-primary-600' },
+  web_verified: { text: 'Web verified', icon: Globe, tone: 'text-primary-600' },
+  unverified_model: { text: 'Unverified model response', icon: ShieldQuestion, tone: 'text-caution-600' },
+  local_model: { text: 'Private local response', icon: Lock, tone: 'text-primary-600' },
+  policy: { text: 'Policy response', icon: ShieldAlert, tone: 'text-ink-500' },
+  unable_to_verify: { text: 'Could not verify', icon: ShieldQuestion, tone: 'text-caution-600' },
+};
+
+function SourceLabel({ p }: { p: Provenance }) {
+  const s = SOURCE[p.type] ?? SOURCE.policy;
+  const Icon = s.icon;
+  const detail =
+    p.type === 'ai_explanation'
+      ? 'of verified business data'
+      : p.type === 'deterministic_fallback'
+        ? 'AI unavailable · direct tool report'
+        : p.type === 'local_model'
+          ? 'local model over verified data'
+          : null;
+  const checked = new Date(p.checked_at);
+  return (
+    <span
+      className="inline-flex items-center gap-1"
+      title={`${p.label}. Source: ${p.source}. Checked ${checked.toLocaleString()}.`}
+    >
+      <Icon className={cn('w-3 h-3', s.tone)} />
+      <span className={cn('font-medium', s.tone)}>{s.text}</span>
+      {detail && <span>· {detail}</span>}
+    </span>
+  );
+}
+
+/** What was verified, citations for web answers, and any caveats. */
+function Evidence({ p }: { p: Provenance }) {
+  const web = p.type === 'web_verified' || (p.type === 'unable_to_verify' && p.citations.length > 0);
+  if (!p.verified.length && !p.citations.length && !p.notes.length) return null;
+  return (
+    <div className="space-y-2">
+      {p.verified.length > 0 && (
+        <p className="text-[11.5px] text-ink-500">
+          <span className="font-medium text-ink-600">Checked in FinMind:</span> {p.verified.join(' · ')}
+        </p>
+      )}
+      {web && (
+        <div className="rounded-xl border border-line bg-surface/70 px-3.5 py-2.5">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-500">
+            {p.type === 'web_verified' ? 'Sources' : 'Sources checked (they did not confirm an answer)'}
+          </p>
+          <ol className="mt-1.5 space-y-1.5">
+            {p.citations.map((c) => (
+              <li key={`${c.index}-${c.url}`} className="flex gap-2 text-[12px] leading-snug">
+                <span className="text-ink-400 tabular shrink-0">[{c.index}]</span>
+                <span className="min-w-0">
+                  <a
+                    href={c.url}
+                    target="_blank"
+                    rel="noopener noreferrer nofollow"
+                    className="font-medium text-primary-600 hover:underline inline-flex items-center gap-1 break-all"
+                  >
+                    {c.title}
+                    <ExternalLink className="w-3 h-3 shrink-0" />
+                  </a>
+                  <span className="block text-ink-500">
+                    {[c.source, c.published_date ? `published ${c.published_date}` : null].filter(Boolean).join(' · ')}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ol>
+          <p className="mt-2 text-[11px] text-ink-400">
+            Searched {new Date(p.checked_at).toLocaleString()}
+            {p.region ? ` · region: ${p.region}` : ''}. Web pages are third-party content; check important details at the source.
+          </p>
+        </div>
+      )}
+      {p.notes.map((n) => (
+        <p key={n} className="flex items-start gap-1.5 text-[11.5px] text-caution-600">
+          <ShieldAlert className="w-3 h-3 mt-0.5 shrink-0" />
+          {n}
+        </p>
+      ))}
+    </div>
+  );
+}
+
 function AssistantBubble({
   message,
   onAction,
@@ -247,6 +375,8 @@ function AssistantBubble({
         )}
         {message.search && <PhotoSearchCard data={message.search} thumb={message.thumb} />}
 
+        {message.provenance && !message.partial && <Evidence p={message.provenance} />}
+
         {message.steps && message.steps.length > 0 && (
           <div className="space-y-2">
             {message.steps.map((step, i) => (
@@ -281,12 +411,11 @@ function AssistantBubble({
 
         {!message.partial && (
           <div className="flex flex-wrap items-center gap-2 text-[11px] text-ink-500">
-            {message.grounded && (
-              <span className="inline-flex items-center gap-1">
-                <ShieldCheck className="w-3 h-3" /> Verified data
-              </span>
+            {message.provenance ? (
+              <SourceLabel p={message.provenance} />
+            ) : (
+              <span>{routeLabel(message)}</span>
             )}
-            <span>{routeLabel(message)}</span>
             {typeof message.latencyMs === 'number' && (
               <span className="tabular" title="Server processing time">
                 · {(message.latencyMs / 1000).toFixed(message.latencyMs < 1000 ? 2 : 1)} s
@@ -329,6 +458,12 @@ export default function AssistantPage() {
   const [isTyping, setIsTyping] = useState(false);
   const [busyLabel, setBusyLabel] = useState('');
   const [privacy, setPrivacy] = useState(false);
+  // On: search the web when a question needs current information. Off: never.
+  const [webSearch, setWebSearch] = useState(true);
+  const webSearchRef = useRef(webSearch);
+  useEffect(() => {
+    webSearchRef.current = webSearch;
+  }, [webSearch]);
   const [error, setError] = useState('');
   const [elapsed, setElapsed] = useState(0);
   const [caps, setCaps] = useState<Capabilities | null>(null);
@@ -475,12 +610,13 @@ export default function AssistantPage() {
     setInput('');
     setDictated(null);
     setIsTyping(true);
-    setBusyLabel(privacyRef.current ? 'Working locally' : 'Checking your data');
+    setBusyLabel(privacyRef.current ? 'Working locally' : 'Checking');
     try {
       const reply = await api.post<AssistantReply>('/assistant/chat', {
         message: trimmed,
         privacy_sensitive: privacyRef.current,
         input_mode: opts.via === 'voice' ? 'voice' : 'text',
+        web_search: privacyRef.current || !webSearchRef.current ? false : null,
       });
       const id = addMessage({
         role: 'assistant',
@@ -492,6 +628,8 @@ export default function AssistantPage() {
         refused: reply.refused,
         acted: false,
         route: reply.route,
+        routeClass: reply.route_class,
+        provenance: reply.provenance ?? null,
         latencyMs: reply.latency_ms,
       });
       if (opts.via === 'voice' && prefsRef.current.autoSpeak && modeRef.current !== 'conversation') speakMessage(id, reply.response);
@@ -763,7 +901,7 @@ export default function AssistantPage() {
           ...prev,
           key === 'user'
             ? { id: nid, role: 'user', content: text, via: 'live', partial: !final }
-            : { id: nid, role: 'assistant', content: text, live: true, partial: !final, grounded: true },
+            : { id: nid, role: 'assistant', content: text, live: true, partial: !final, grounded: false },
         ]);
       } else {
         setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, content: text, partial: !final } : m)));
@@ -974,6 +1112,21 @@ export default function AssistantPage() {
                     : 'Cloud AI (Gemini) may explain data, transcribe voice and read photos.'
                 }
               />
+              <div className="mt-3 pt-3 border-t border-line">
+                <Toggle
+                  checked={webSearch && !privacy}
+                  disabled={privacy}
+                  onChange={setWebSearch}
+                  label="Web search"
+                  description={
+                    privacy
+                      ? 'Off in privacy mode.'
+                      : webSearch
+                        ? 'Checks current information online and cites sources. Your business data is never sent.'
+                        : 'Off: current events, rates and rules are not checked online.'
+                  }
+                />
+              </div>
             </div>
           </div>
         </div>

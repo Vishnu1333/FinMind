@@ -245,9 +245,21 @@ class TestOrchestrator:
         assert result["steps"][0]["count"] >= 1
 
     def test_unknown_asks_clarification(self, orch, provisioned):
-        result = self._handle(orch, provisioned, "Tell me about quantum physics.")
+        # An unrecognised statement that is neither a question nor about money
+        # gets the out-of-scope reply, not an unrestricted model call.
+        result = self._handle(orch, provisioned, "Banana keyboard purple.")
         assert result["intent"] == I.UNKNOWN
-        assert "not sure" in result["response"].lower()
+        assert result["route_class"] == "OUT_OF_SCOPE"
+        assert result["grounded"] is False
+
+    def test_general_question_without_model_is_honest(self, orch, provisioned):
+        # General knowledge goes to Gemini (labelled unverified); with the
+        # model disabled the assistant says it can't answer, and never claims
+        # the answer came from the user's data.
+        result = self._handle(orch, provisioned, "Tell me about quantum physics.")
+        assert result["route_class"] == "GENERAL_KNOWLEDGE"
+        assert result["provenance"]["type"] == "unable_to_verify"
+        assert result["grounded"] is False
 
     def test_rag_insufficient_evidence_is_honest(self, orch, provisioned):
         result = self._handle(orch, provisioned, "What do my documents say about payment terms?")

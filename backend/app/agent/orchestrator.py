@@ -31,9 +31,12 @@ from sqlalchemy.orm import Session
 
 from .. import models
 from . import intents as I
+from . import provenance as P
+from . import router as R
 from . import tools
+from . import web_search
 from .responder import compose_response
-from .gemini_agent import run_gemini_agent, _step_from_result, MAX_HISTORY_MESSAGES
+from .gemini_agent import run_gemini_agent, run_general_answer, _step_from_result, MAX_HISTORY_MESSAGES
 from .local_explainer import explain_locally
 
 logger = logging.getLogger(__name__)
@@ -109,6 +112,24 @@ UNBLOCK_REFUSAL = (
     "and our team will assist you."
 )
 
+OUT_OF_SCOPE_TEXT = (
+    "That's outside what FinMind AI can help with. I can answer questions about your accounts, "
+    "spending, cash flow, forecasts, documents and cards, check current public information such as "
+    "exchange rates or regulations on the web, and explain general finance topics."
+)
+
+PAYMENT_POLICY_TEXT = (
+    "I can't move money for you. To pay someone or transfer between accounts, use Payments: "
+    "it shows a review screen, applies your daily limit and asks for your password for large payments. "
+    "I can help you check balances or recent payments first."
+)
+
+SMALL_TALK_REPLIES = (
+    (re.compile(r"^\s*(thanks|thank you|thx|ty|cheers)", re.I), "You're welcome. Anything else I can check for you?"),
+    (re.compile(r"^\s*(bye|goodbye|see you)", re.I), "Goodbye. Your data stays here when you come back."),
+    (re.compile(r"^\s*(ok(ay)?|cool|great|nice|awesome)\b", re.I), "Great. What would you like to look at next?"),
+)
+
 GREETING_TEXT = (
     "Hello. I'm FinMind, your financial assistant. I can look at your accounts, transactions, "
     "cash flow, forecasts and documents, and I can manage cards, notifications and support tickets. "
@@ -154,7 +175,10 @@ class AssistantOrchestrator:
         privacy_sensitive: bool = False,
         conversation_id: Optional[int] = None,
         input_mode: str = "text",
+        web_search_mode: Optional[bool] = None,
     ) -> Dict:
+        """``web_search_mode``: None = search when the question needs current
+        information; False = never search; True = also search general questions."""
         business_id = user.business_id
         if not business_id:
             return {
@@ -182,6 +206,8 @@ class AssistantOrchestrator:
         resolved = self.resolver.resolve(message)
         primary = resolved[0].intent if resolved else I.UNKNOWN
         intents_out = [r.intent for r in resolved]
+        self._route_class = R.classify(message, resolved)
+        route_class = self._route_class
 
         # --- Refusal family ---------------------------------------------------
         if any(r.intent == I.UNBLOCK_CARD for r in resolved):
@@ -231,6 +257,29 @@ class AssistantOrchestrator:
         if primary == I.BLOCK_CARD and len(resolved) == 1:
             return self._handle_block_request(user, business_id, resolved[0], privacy, intents_out, conversation_id)
 
+        # --- Non-financial routes ----------------------------------------------
+        wants_search = route_class == R.CURRENT_GENERAL_INFORMATION or (
+            route_class == R.GENERAL_KNOWLEDGE and web_search_mode is True
+        )
+        if wants_search:
+            return self._persisted(user, conversation_id, message,
+                                   self._current_information(user, message, privacy, web_search_mode, intents_out))
+        if route_class == R.GENERAL_KNOWLEDGE:
+            return self._persisted(user, conversation_id, message,
+                                   self._general_knowledge(user, message, privacy, conversation_id, intents_out))
+        if route_class == R.OUT_OF_SCOPE:
+            self._route = "policy"
+            return self._persisted(user, conversation_id, message,
+                                   self._plain(OUT_OF_SCOPE_TEXT, P.POLICY, intents_out))
+        if route_class == R.FINANCIAL_ACTION and not (set(intents_out) - {I.UNKNOWN}):
+            self._route = "policy"
+            return self._persisted(user, conversation_id, message,
+                                   self._plain(PAYMENT_POLICY_TEXT, P.POLICY, intents_out))
+        if route_class == R.GREETING_OR_SMALL_TALK and primary not in (I.GREETING, I.HELP):
+            self._route = "direct"
+            reply = next((t for rx, t in SMALL_TALK_REPLIES if rx.search(message)), GREETING_TEXT)
+            return self._persisted(user, conversation_id, message, self._plain(reply, P.POLICY, intents_out))
+
         # --- Fast path: plain data look-ups need no language model ------------
         direct = self.is_direct_request(message, resolved)
         self._route = "privacy" if privacy else "direct"
@@ -246,13 +295,20 @@ class AssistantOrchestrator:
                 history=history,
                 privacy_sensitive=privacy,
             )
+            needs_evidence = route_class in (R.FINANCIAL_DATA, R.FINANCIAL_REASONING, R.DOCUMENT_QUERY)
+            if llm_result is not None and needs_evidence and not P.has_tool_evidence(llm_result.get("steps")):
+                # Gemini answered a business question without checking any
+                # FinMind data. That answer is not shown: the verified tool
+                # report (or an honest "couldn't verify") is used instead.
+                logger.info("Discarded Gemini financial answer with no tool evidence")
+                llm_result = None
             if llm_result is not None:
                 llm_result["intents"] = intents_out
                 llm_result["intent"] = intents_out[0] if intents_out else "UNKNOWN"
                 llm_result["refused"] = False
                 llm_result["actions"] = []
                 return self._persisted(user, conversation_id, message, llm_result)
-            # Gemini unavailable, timed out or failed: answer truthfully from tools.
+            # Gemini unavailable, timed out, failed or unsupported: answer truthfully from tools.
             self._route = "fallback"
 
         # --- Deterministic engine (privacy mode, Gemini unavailable, or fallback)
@@ -267,6 +323,16 @@ class AssistantOrchestrator:
                 user, conversation_id, message,
                 self._final(message, [], privacy, intro=HELP_TEXT,
                             grounded=False, intents=[I.HELP], refused=False, actions=[]),
+            )
+        if primary == I.UNKNOWN and all(r.intent == I.UNKNOWN for r in resolved) and R.is_financial(route_class):
+            return self._persisted(
+                user, conversation_id, message,
+                self._plain(
+                    "I couldn't check that against your FinMind records, so I won't guess. "
+                    "Try asking about a specific figure, for example “How much did I spend on inventory this month?” "
+                    "or “Analyze my cash flow for the last 30 days.”",
+                    P.UNABLE_TO_VERIFY, intents_out,
+                ),
             )
         if primary == I.UNKNOWN and all(r.intent == I.UNKNOWN for r in resolved):
             clarification = (
@@ -338,6 +404,10 @@ class AssistantOrchestrator:
         if result.get("refused"):
             result.setdefault("route", "policy")
         result.setdefault("route", self._route)
+        result.setdefault("route_class", getattr(self, "_route_class", None))
+        if "provenance" not in result:
+            result["provenance"] = self._derive_provenance(result)
+        result["grounded"] = P.is_grounded(result["provenance"])
         try:
             convo = self._conversation(user, conversation_id)
             self.db.add(models.AssistantMessage(
@@ -348,6 +418,8 @@ class AssistantOrchestrator:
                 "refused": bool(result.get("refused")),
                 "grounded": bool(result.get("grounded")),
                 "intents": result.get("intents", []),
+                "route_class": result.get("route_class"),
+                "provenance": {k: result["provenance"].get(k) for k in ("type", "verified", "citations", "checked_at")},
                 "steps": [
                     {"tool": s.get("tool"), "kind": s.get("kind"), "text_lines": s.get("text_lines", [])}
                     for s in result.get("steps", [])
@@ -376,7 +448,8 @@ class AssistantOrchestrator:
                 user, conversation_id, resolved_intent.text,
                 self._final(resolved_intent.text, [], privacy,
                             intro="Your business has no cards issued, so there is nothing to block.",
-                            grounded=True, intents=intents_out, refused=False, actions=[]),
+                            grounded=True, intents=intents_out, refused=False, actions=[],
+                            verified=["Cards"]),
             )
 
         if not last_four:
@@ -385,7 +458,8 @@ class AssistantOrchestrator:
                 user, conversation_id, resolved_intent.text,
                 self._final(resolved_intent.text, [], privacy,
                             intro=f"Which card would you like to block? Your cards: {card_list}.",
-                            grounded=True, intents=intents_out, refused=False, actions=[]),
+                            grounded=True, intents=intents_out, refused=False, actions=[],
+                            verified=["Cards"]),
             )
 
         matches = [c for c in cards if c.last_four == last_four]
@@ -395,7 +469,8 @@ class AssistantOrchestrator:
                 user, conversation_id, resolved_intent.text,
                 self._final(resolved_intent.text, [], privacy,
                             intro=f"You don't have a card ending in {last_four}. Your cards: {card_list}.",
-                            grounded=True, intents=intents_out, refused=False, actions=[]),
+                            grounded=True, intents=intents_out, refused=False, actions=[],
+                            verified=["Cards"]),
             )
         card = matches[0]
         if card.status == "blocked":
@@ -403,7 +478,8 @@ class AssistantOrchestrator:
                 user, conversation_id, resolved_intent.text,
                 self._final(resolved_intent.text, [], privacy,
                             intro=f"Card •••• {last_four} is already blocked.",
-                            grounded=True, intents=intents_out, refused=False, actions=[]),
+                            grounded=True, intents=intents_out, refused=False, actions=[],
+                            verified=["Cards"]),
             )
 
         register_pending_block(user.id, card.id, last_four)
@@ -415,7 +491,8 @@ class AssistantOrchestrator:
         return self._persisted(
             user, conversation_id, resolved_intent.text,
             self._final(resolved_intent.text, [], privacy, intro=intro,
-                        grounded=True, intents=intents_out, refused=False, actions=[action]),
+                        grounded=True, intents=intents_out, refused=False, actions=[action],
+                        verified=["Cards"]),
         )
 
     def _handle_confirm(self, user, business_id, message, privacy, conversation_id) -> Dict:
@@ -542,8 +619,97 @@ class AssistantOrchestrator:
             "actions": [],
         }
 
+    # ------------------------------------------------------------------
+    # Routes that are not about business data
+    # ------------------------------------------------------------------
+    def _current_information(self, user, message, privacy, web_search_mode, intents_out) -> Dict:
+        self._route = "web"
+        if privacy:
+            # Privacy mode never switches to a cloud search provider.
+            self._route = "privacy"
+            return self._plain(
+                "Private mode is on, so I won't search the web or use a cloud AI for this. "
+                "Turn off Private mode to check current information online.",
+                P.POLICY, intents_out,
+            )
+        if web_search_mode is False:
+            return self._plain(
+                "This needs current information, and web search is turned off, so I can't verify it. "
+                "Turn on Web search to check it online.",
+                P.UNABLE_TO_VERIFY, intents_out,
+            )
+        if self._llm_disabled():
+            return self._plain(web_search.UNVERIFIED_TEXT, P.UNABLE_TO_VERIFY, intents_out)
+        out = web_search.answer_current_question(message, user.id)
+        return {
+            "response": out["response"],
+            "provenance": out["provenance"],
+            "provider": "web_search",
+            "search_provider": out.get("provider"),
+            "intent": intents_out[0] if intents_out else "UNKNOWN",
+            "intents": intents_out,
+            "steps": [],
+            "refused": False,
+            "actions": [],
+        }
+
+    def _general_knowledge(self, user, message, privacy, conversation_id, intents_out) -> Dict:
+        if privacy:
+            self._route = "privacy"
+            return self._plain(
+                "Private mode is on, so I only answer from your FinMind data here. "
+                "Turn off Private mode for general questions.",
+                P.POLICY, intents_out,
+            )
+        if self._llm_disabled():
+            self._route = "fallback"
+            return self._plain(
+                "I can't answer general questions right now. I can still help with your accounts, spending and cash flow.",
+                P.UNABLE_TO_VERIFY, intents_out,
+            )
+        self._route = "llm"
+        out = run_general_answer(message, self._load_history(user, conversation_id))
+        if out is None:
+            self._route = "fallback"
+            return self._plain(
+                "I can't answer general questions right now. I can still help with your accounts, spending and cash flow.",
+                P.UNABLE_TO_VERIFY, intents_out,
+            )
+        return {**out, "provenance": P.build(P.UNVERIFIED_MODEL), "intent": intents_out[0] if intents_out else "UNKNOWN",
+                "intents": intents_out, "refused": False, "actions": []}
+
+    def _plain(self, text: str, prov_type: str, intents_out) -> Dict:
+        return {
+            "response": text,
+            "provenance": P.build(prov_type),
+            "provider": "deterministic",
+            "intent": intents_out[0] if intents_out else "UNKNOWN",
+            "intents": intents_out,
+            "steps": [],
+            "refused": False,
+            "actions": [],
+        }
+
+    def _derive_provenance(self, result: Dict) -> Dict:
+        steps = result.get("steps") or []
+        if result.get("verified_override"):
+            return P.build(P.VERIFIED_DATA, verified=result["verified_override"])
+        if result.get("refused"):
+            return P.build(P.POLICY)
+        provider = result.get("provider")
+        evidence = P.has_tool_evidence(steps)
+        if provider == "gemini":
+            return P.build(P.AI_EXPLANATION if evidence else P.UNVERIFIED_MODEL, steps=steps)
+        if provider == "ollama":
+            return P.build(P.LOCAL_MODEL, steps=steps)
+        if evidence:
+            return P.build(P.DETERMINISTIC_FALLBACK if self._route == "fallback" else P.VERIFIED_DATA, steps=steps)
+        if steps:  # tools ran but none produced evidence
+            return P.build(P.UNABLE_TO_VERIFY, steps=steps)
+        return P.build(P.POLICY)
+
     def _final(self, message, steps, privacy, intro=None, grounded=False,
-               intents=None, refused=False, actions=None) -> Dict:
+               intents=None, refused=False, actions=None, verified=None) -> Dict:
         if steps:
             grounded = grounded and all(step.get("kind") != "EVIDENCE" or step.get("grounded", True) for step in steps)
         composed = compose_response(
@@ -559,4 +725,5 @@ class AssistantOrchestrator:
             "provider": composed["provider"],
             "refused": refused,
             "actions": actions or [],
+            **({"verified_override": verified} if verified else {}),
         }
