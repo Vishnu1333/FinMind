@@ -13,8 +13,10 @@ FinMind brings financial data management, analytics, machine-learning insights, 
 - **Forecasting:** generate predictive insights from historical financial data.
 - **Anomaly detection:** identify potentially unusual transactions or patterns.
 - **Analytics dashboard:** view financial summaries and indicators.
-- **AI financial assistant:** interact with financial information using natural-language questions.
+- **AI financial assistant:** interact with financial information using natural-language questions, by text or voice (English and Telugu, including Gemini Live two-way voice), and ask about photos of invoices, receipts, statements and charts. Values read from photos stay unverified until you confirm them. See `docs/MULTIMODAL_ASSISTANT_REPORT.md`.
 - **Document intelligence:** support workflows involving financial documents.
+- **Intelligence Lab:** an in-app page (`/intelligence-lab`) that explains the six datasets, the model registry, the training pipeline, measured results and known limitations, read live from `data/manifests`, `data/reports` and `data/models/registry.json`.
+- **Light, dark and system themes:** switch from the header or Settings → Appearance; the choice is remembered and applied before first paint.
 
 > The availability of each capability depends on the current implementation and configured services.
 
@@ -88,6 +90,42 @@ Use the scripts defined in `frontend/package.json` to run or build the applicati
 - Provision PostgreSQL (and pgvector if required) separately.
 - Configure the frontend API URL, backend CORS origins, database credentials, and AI provider credentials in the appropriate hosting environment variables.
 - Never put private backend credentials in client-exposed variables.
+
+## Performance check
+
+With the backend running, measure p50/p95 latency for the dashboard endpoints and the assistant:
+
+```bash
+FINMIND_TOKEN=<jwt> python3 scripts/perf/measure_latency.py --runs 15 --llm-runs 5 --out perf.json
+```
+
+See `docs/UI_AI_REFRESH_REPORT.md` for the before/after numbers and what changed.
+
+## Interface
+
+The frontend follows a clean, Apple-inspired design: white and light blue in the light theme, true black and blue in the dark theme, the system font, and plain surfaces with soft shadows. The dashboard opens with your total balance and a balance chart rebuilt from your real transactions. The page backdrop is painted once and never animates; looping animations move with transform or opacity only, so pages stay smooth. Voice dictation, voice conversation and Live voice open a full-screen voice panel with a light wave that follows your microphone. Motion respects reduced-motion and reduced-transparency settings. Light, Dark and System themes are available in Settings. Press ⌘K / Ctrl+K anywhere to jump to a page or ask FinMind AI.
+
+## Banking features
+
+These work on the simulated bank accounts. Every movement of money is posted as a transaction with a ledger entry, and an account can never go below zero.
+
+* **Payments** (`/payments`): move money between your own accounts or pay a saved payee. Payee account numbers are shown masked. Payments of RM 10,000 or more ask for your account password again, payments to payees are capped at RM 50,000 a day, and a single payment is capped at RM 1,000,000.
+* **Scheduled payments**: one-off, weekly or monthly. Payments that are due run when the Payments page opens; if one fails (for example, not enough money), it is marked failed and you get a notification. It is not retried silently.
+* **Budgets and goals** (`/budgets`): monthly limits per spending category with a projection to month end, savings goals that earmark money in an account, and a list of bills and subscriptions found from repeated charges.
+* **Card controls** (`/cards`): freeze a card, turn online, contactless and ATM use on or off, and set a daily limit. These are stored settings, because the simulation has no card network to enforce them.
+* **Statements** (`/accounts`): download a CSV statement for any date range, with running balances and totals.
+
+The API is under `/banking` (`backend/app/api/banking.py`); tests are in `backend/tests/test_banking.py`.
+
+* The earlier Ocean Glass redesign (accessibility notes and measurements): `docs/OCEAN_GLASS_REDESIGN_REPORT.md`
+* Screenshots of the earlier Ocean Glass pages: `docs/screenshots/ocean-glass/`
+
+## Voice and photos
+
+FinMind AI accepts voice (dictation, voice conversation, and Gemini Live when `GEMINI_LIVE_ENABLED=true`) and photos (upload, drag-and-drop, camera, Search with Photo). The Gemini key stays on the server; Live voice uses single-use tokens issued by the backend. Privacy mode never sends audio or images to the cloud.
+
+* Setup variables, architecture, tests and measurements: `docs/MULTIMODAL_ASSISTANT_REPORT.md`
+* Screenshots: `docs/screenshots/multimodal/`
 
 ## Data and Model Assets
 

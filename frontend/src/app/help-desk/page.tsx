@@ -1,7 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { LifeBuoy, Plus, CheckCircle2 } from 'lucide-react';
+import {
+  LifeBuoy,
+  Plus,
+  CheckCircle2,
+} from 'lucide-react';
 import { useApi } from '@/hooks/useApi';
 import { api, apiErrorMessage } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
@@ -77,7 +81,7 @@ export default function HelpDeskPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
+      <PageHeader icon={<LifeBuoy className="w-5 h-5" />} eyebrow="Support"
         title="Help Desk"
         subtitle="Raise support requests and follow their progress."
         actions={
@@ -115,7 +119,7 @@ export default function HelpDeskPage() {
                 placeholder="What happened, and what would you like us to do?"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                className="focus-ring w-full rounded-xl border border-ink-950/10 bg-white px-3.5 py-2.5 text-sm text-ink-900 placeholder:text-ink-400 hover:border-ink-950/20 focus:border-primary-500 resize-y"
+                className="focus-ring w-full rounded-xl border border-ink-950/10 bg-surface px-3.5 py-2.5 text-sm text-ink-900 placeholder:text-ink-400 hover:border-ink-950/20 focus:border-primary-500 resize-y"
               />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -173,7 +177,7 @@ export default function HelpDeskPage() {
             description="If something looks wrong — a transaction, a card, a document — raise a ticket and the team will investigate."
           />
         ) : (
-          <div className="divide-y divide-ink-950/[0.05]">
+          <div className="list-stagger divide-y divide-ink-950/[0.05]">
             {items.map((t) => (
               <div key={t.id} className="px-6 py-4">
                 <div className="flex items-start justify-between gap-4">

@@ -1,7 +1,12 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { ArrowLeftRight, Search, ChevronLeft, ChevronRight } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  Search,
+  ChevronLeft,
+  ChevronRight,
+} from 'lucide-react';
 import { useApi } from '@/hooks/useApi';
 import { apiErrorMessage } from '@/lib/api';
 import { formatMYR, formatDate } from '@/lib/format';
@@ -61,13 +66,13 @@ export default function TransactionsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
+      <PageHeader icon={<ArrowLeftRight className="w-5 h-5" />} eyebrow="Banking"
         title="Transactions"
         subtitle="Search, filter and review every movement of money."
       />
 
       {/* Filters */}
-      <Card className="p-4 animate-fade-up">
+      <div className="glass glass-specular rounded-[18px] p-4 animate-fade-up relative z-10">
         <div className="flex flex-col sm:flex-row gap-3">
           <div className="relative flex-1">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-400" />
@@ -114,7 +119,7 @@ export default function TransactionsPage() {
             </Button>
           )}
         </div>
-      </Card>
+      </div>
 
       {/* Table */}
       <Card className="overflow-hidden animate-fade-up stagger-1">
@@ -169,7 +174,7 @@ export default function TransactionsPage() {
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-ink-950/[0.05]">
+                <tbody className="list-stagger divide-y divide-ink-950/[0.05]">
                   {rows.map((t) => (
                     <tr key={t.id} className="hover:bg-ink-50/40 transition-colors">
                       <td className="px-6 py-3.5 text-[13px] text-ink-500 whitespace-nowrap">

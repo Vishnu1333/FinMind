@@ -11,13 +11,16 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Cpu } from 'lucide-react';
+import {
+  Cpu,
+  TrendingUp,
+} from 'lucide-react';
 import { useApi } from '@/hooks/useApi';
 import { apiErrorMessage } from '@/lib/api';
 import { formatMYR, formatSignedMYR } from '@/lib/format';
 import { Card, CardHeader, Badge, Tabs, Skeleton, cn } from '@/components/ui';
 import { EmptyState, ErrorState, PageHeader } from '@/components/states';
-import { CHART_COLORS, ChartTooltip, axisProps, gridProps } from '@/components/charts';
+import { CHART_COLORS, ChartTooltip, axisProps, gridProps, useChartMotion } from '@/components/charts';
 
 interface ForecastData {
   currency: string;
@@ -26,6 +29,9 @@ interface ForecastData {
     selected: string;
     selection_method: string;
     trained_on_days: number;
+    training_datasets?: string[] | string;
+    business_context_days?: number;
+    version?: string;
     holdout_days: number;
     holdout_mae_scaled: number;
     holdout_rmse_scaled: number;
@@ -54,6 +60,7 @@ const CANDIDATE_LABELS: Record<string, string> = {
 };
 
 export default function PredictionsPage() {
+  const motion = useChartMotion();
   const [days, setDays] = useState('30');
   const forecast = useApi<ForecastData>(`/predictions/forecast?days=${days}`);
   const history = useApi<DailyData>(`/analytics/cash-flow/daily?days=30`);
@@ -61,15 +68,26 @@ export default function PredictionsPage() {
   if (forecast.loading) {
     return (
       <div className="space-y-6">
-        <PageHeader
+        <PageHeader icon={<TrendingUp className="w-5 h-5" />} eyebrow="Financial intelligence"
           title="Predictions"
-          subtitle="Cash-flow forecasts from a model trained on your business's real history."
+          subtitle="Forecasts from the registered GRU model, trained on public daily series and applied to your business's own history."
         />
-        <div className="flex items-center gap-3 text-[13px] text-ink-500">
-          <Cpu className="w-4 h-4" />
-          Training forecast models on your transaction history…
+        {/* Placeholders mirror the loaded layout (3 stat tiles, then the chart)
+            so nothing jumps when the forecast arrives. */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          {[0, 1, 2].map((i) => (
+            <Card key={i} className="p-5">
+              <Skeleton className="h-3 w-28" />
+              <Skeleton className="h-7 w-36 mt-3" />
+              <Skeleton className="h-3 w-40 mt-3" />
+            </Card>
+          ))}
         </div>
         <Card className="p-6">
+          <div className="flex items-center gap-2 text-[13px] text-ink-500 mb-4" role="status">
+            <Cpu className="w-4 h-4" />
+            Running the forecast model on your transaction history…
+          </div>
           <Skeleton className="h-72" />
         </Card>
       </div>
@@ -116,9 +134,9 @@ export default function PredictionsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
+      <PageHeader icon={<TrendingUp className="w-5 h-5" />} eyebrow="Financial intelligence"
         title="Predictions"
-        subtitle="Cash-flow forecasts from a model trained on your business's real history."
+        subtitle="Forecasts from the registered GRU model, trained on public daily series and applied to your business's own history."
         actions={
           <Tabs
             tabs={HORIZONS.map((h) => ({ id: h.id, label: h.label }))}
@@ -157,7 +175,7 @@ export default function PredictionsPage() {
           <div className="mt-2.5">
             <Badge tone="primary">{model.selected}</Badge>
           </div>
-          <p className="text-[12px] text-ink-500 mt-2">Chosen by holdout accuracy</p>
+          <p className="text-[12px] text-ink-500 mt-2">Chosen by lowest holdout error (scaled MAE)</p>
         </Card>
       </div>
 
@@ -188,8 +206,8 @@ export default function PredictionsPage() {
                   <XAxis dataKey="label" {...axisProps} interval="preserveStartEnd" minTickGap={44} />
                   <YAxis {...axisProps} tickFormatter={(v) => formatMYR(v, true)} width={72} />
                   <Tooltip content={<ChartTooltip formatter={(v) => formatMYR(v)} />} />
-                  <ReferenceLine y={0} stroke="#B4BECE" strokeDasharray="2 4" />
-                  <Area
+                  <ReferenceLine y={0} stroke={CHART_COLORS.reference} strokeDasharray="2 4" />
+                  <Area {...motion}
                     type="monotone"
                     dataKey="Actual"
                     name="Actual net"
@@ -199,7 +217,7 @@ export default function PredictionsPage() {
                     connectNulls={false}
                     activeDot={{ r: 4, strokeWidth: 0 }}
                   />
-                  <Area
+                  <Area {...motion}
                     type="monotone"
                     dataKey="Predicted"
                     name="Predicted net"
@@ -225,7 +243,17 @@ export default function PredictionsPage() {
         />
         <div className="px-6 pb-6 grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-4">
           <div className="space-y-3 text-[13px]">
-            <Row label="Training data" value={`${model.trained_on_days} days of your transactions`} />
+            <Row
+              label="Training data"
+              value={`${model.trained_on_days} days of public daily series${
+                model.training_datasets
+                  ? ` (${Array.isArray(model.training_datasets) ? model.training_datasets.join(', ') : model.training_datasets})`
+                  : ''
+              }`}
+            />
+            {model.business_context_days !== undefined && (
+              <Row label="Applied to" value={`${model.business_context_days} days of your business history`} />
+            )}
             <Row label="Selection method" value="Walk-forward holdout error (MAE)" />
             <Row label="Holdout window" value={`${model.holdout_days} days`} />
             <Row
@@ -249,7 +277,7 @@ export default function PredictionsPage() {
                     'flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-[13px]',
                     CANDIDATE_LABELS[key]?.toLowerCase() === model.selected.toLowerCase() || key === model.selected.toLowerCase()
                       ? 'border-primary-600/25 bg-primary-50/60'
-                      : 'border-ink-950/[0.07] bg-white',
+                      : 'border-ink-950/[0.07] bg-surface',
                   )}
                 >
                   <span className="font-medium text-ink-900">

@@ -1,11 +1,20 @@
 'use client';
 
+import { AmbientBackdrop } from '@/components/graphics';
+
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Sparkles, ArrowRight } from 'lucide-react';
+import { ArrowRight, LineChart, Send, ShieldCheck, Sparkles, Target } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { Button, Input } from '@/components/ui';
+
+const BRAND_FEATURES = [
+  { icon: Send, title: 'Move money', text: 'Transfers, payees and scheduled payments.' },
+  { icon: Target, title: 'Budgets & goals', text: 'Monthly limits and savings targets.' },
+  { icon: LineChart, title: 'Cash-flow forecasts', text: 'See runway and what is coming.' },
+  { icon: Sparkles, title: 'AI assistant', text: 'Ask by text, voice or photo.' },
+];
 
 export default function LoginPage() {
   const router = useRouter();
@@ -61,60 +70,54 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-canvas">
+    <div className="relative min-h-screen flex flex-col lg:flex-row bg-canvas">
+      <AmbientBackdrop />
       {/* Brand panel */}
-      <div className="hidden lg:flex w-[46%] bg-ink-950 relative overflow-hidden flex-col justify-between p-12">
-        <div
-          className="absolute -top-40 -right-40 w-[480px] h-[480px] rounded-full opacity-25 blur-3xl"
-          style={{ background: 'radial-gradient(circle, #7C3AED, transparent 65%)' }}
-        />
-        <div
-          className="absolute -bottom-52 -left-32 w-[420px] h-[420px] rounded-full opacity-20 blur-3xl"
-          style={{ background: 'radial-gradient(circle, #4F46E5, transparent 65%)' }}
-        />
+      <div className="hidden lg:flex w-[46%] brand-panel relative overflow-hidden flex-col justify-between p-12 m-3 rounded-[28px]">
         <div className="flex items-center gap-2.5 relative">
           <span className="w-9 h-9 rounded-xl brand-gradient flex items-center justify-center">
             <Sparkles className="w-4.5 h-4.5 text-white" />
           </span>
-          <span className="text-lg font-semibold tracking-tight text-white">
-            FIN<span className="text-primary-400">MIND</span>
+          <span className="text-lg font-semibold tracking-tight text-ink-950">
+            Fin<span className="text-primary-600">Mind</span>
           </span>
         </div>
-        <div className="relative">
-          <h1 className="text-[34px] leading-[1.15] font-semibold tracking-tight text-white max-w-md text-balance">
-            Financial intelligence for your business, in one calm place.
+        <div className="relative animate-fade-up">
+          <h1 className="text-[44px] leading-[1.06] font-semibold tracking-[-0.03em] text-ink-950 max-w-lg text-balance">
+            Business banking.
+            <br />
+            <span className="text-primary-600">Made intelligent.</span>
           </h1>
-          <p className="mt-4 text-[15px] text-ink-300 max-w-md leading-relaxed">
-            Accounts, transactions, cash-flow forecasting and document intelligence — with an AI
-            assistant that answers from your real data.
+          <p className="mt-5 text-[17px] text-ink-600 max-w-md leading-relaxed">
+            Move money, plan budgets, control cards and understand your cash flow — with an AI assistant that answers
+            from your real data.
           </p>
-          <div className="mt-8 flex flex-wrap gap-2">
-            {['Cash-flow forecasts', 'Anomaly detection', 'Document intelligence', 'AI assistant'].map(
-              (tag) => (
-                <span
-                  key={tag}
-                  className="px-3 py-1 rounded-full bg-white/[0.06] border border-white/[0.08] text-[12px] text-ink-200"
-                >
-                  {tag}
+          <div className="mt-10 grid grid-cols-2 gap-3 max-w-lg list-stagger">
+            {BRAND_FEATURES.map(({ icon: Icon, title, text }) => (
+              <div key={title} className="rounded-2xl bg-surface/70 border border-line p-4">
+                <span className="w-9 h-9 rounded-xl bg-primary-50 text-primary-600 flex items-center justify-center">
+                  <Icon className="w-[18px] h-[18px]" />
                 </span>
-              ),
-            )}
+                <p className="mt-3 text-[14px] font-semibold text-ink-950">{title}</p>
+                <p className="mt-0.5 text-[12.5px] text-ink-500 leading-snug">{text}</p>
+              </div>
+            ))}
           </div>
         </div>
-        <p className="relative text-[12px] text-ink-500">
-          Simulated banking environment for SME financial intelligence.
+        <p className="relative text-[12px] text-ink-500 flex items-center gap-1.5">
+          <ShieldCheck className="w-3.5 h-3.5" /> Simulated banking environment. Your data stays in your business workspace.
         </p>
       </div>
 
       {/* Form panel */}
-      <div className="flex-1 flex items-center justify-center px-6 py-16">
-        <div className="w-full max-w-[400px] animate-fade-up">
+      <div className="relative flex-1 flex items-center justify-center px-6 py-16">
+        <div className="glass glass-strong glass-specular w-full max-w-[440px] rounded-[26px] p-8 sm:p-10 animate-dialog">
           <div className="lg:hidden flex items-center gap-2.5 mb-10">
             <span className="w-9 h-9 rounded-xl brand-gradient flex items-center justify-center">
               <Sparkles className="w-4.5 h-4.5 text-white" />
             </span>
             <span className="text-lg font-semibold tracking-tight text-ink-950">
-              FIN<span className="text-primary-600">MIND</span>
+              Fin<span className="text-primary-600">Mind</span>
             </span>
           </div>
 

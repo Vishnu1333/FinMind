@@ -2,7 +2,13 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Bell, CheckCheck, Info, ShieldAlert, AlertTriangle } from 'lucide-react';
+import {
+  Bell,
+  CheckCheck,
+  Info,
+  ShieldAlert,
+  AlertTriangle,
+} from 'lucide-react';
 import { useApi } from '@/hooks/useApi';
 import { api, apiErrorMessage } from '@/lib/api';
 import { formatDateTime } from '@/lib/format';
@@ -63,7 +69,7 @@ export default function NotificationsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
+      <PageHeader icon={<Bell className="w-5 h-5" />} eyebrow="Support"
         title="Notifications"
         subtitle={
           unreadCount > 0
@@ -103,7 +109,7 @@ export default function NotificationsPage() {
             description="Account alerts and security notices will appear here."
           />
         ) : (
-          <div className="divide-y divide-ink-950/[0.05]">
+          <div className="list-stagger divide-y divide-ink-950/[0.05]">
             {items.map((n) => (
               <div
                 key={n.id}

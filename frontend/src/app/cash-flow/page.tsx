@@ -12,13 +12,17 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { TrendingUp, CalendarClock, LineChart } from 'lucide-react';
+import {
+  TrendingUp,
+  CalendarClock,
+  LineChart,
+} from 'lucide-react';
 import { useApi } from '@/hooks/useApi';
 import { apiErrorMessage } from '@/lib/api';
 import { formatMYR, formatSignedMYR } from '@/lib/format';
 import { Card, CardHeader, Stat, Skeleton } from '@/components/ui';
 import { EmptyState, ErrorState, PageHeader } from '@/components/states';
-import { CHART_COLORS, ChartTooltip, axisProps, gridProps } from '@/components/charts';
+import { CHART_COLORS, ChartTooltip, axisProps, gridProps, useChartMotion } from '@/components/charts';
 
 interface CashFlowData {
   period_start: string;
@@ -45,6 +49,7 @@ interface TrendData {
 }
 
 export default function CashFlowPage() {
+  const motion = useChartMotion();
   const cashFlow = useApi<CashFlowData>('/analytics/cash-flow');
   const runway = useApi<RunwayData>('/analytics/runway');
   const daily = useApi<DailyData>('/analytics/cash-flow/daily?days=90');
@@ -54,7 +59,7 @@ export default function CashFlowPage() {
   if (loading) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Cash Flow" subtitle="How money moves through your business." />
+        <PageHeader icon={<LineChart className="w-5 h-5" />} eyebrow="Financial intelligence" title="Cash Flow" subtitle="How money moves through your business." />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           {[0, 1, 2].map((i) => (
             <Skeleton key={i} className="h-28" />
@@ -97,7 +102,7 @@ export default function CashFlowPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
+      <PageHeader icon={<LineChart className="w-5 h-5" />} eyebrow="Financial intelligence"
         title="Cash Flow"
         subtitle="Income, expenses and net movement — daily and weekly."
       />
@@ -180,8 +185,8 @@ export default function CashFlowPage() {
                   <XAxis dataKey="label" {...axisProps} interval="preserveStartEnd" minTickGap={40} />
                   <YAxis {...axisProps} tickFormatter={(v) => formatMYR(v, true)} width={72} />
                   <Tooltip content={<ChartTooltip formatter={(v) => formatMYR(v)} />} />
-                  <ReferenceLine y={0} stroke="#B4BECE" strokeDasharray="2 4" />
-                  <Area
+                  <ReferenceLine y={0} stroke={CHART_COLORS.reference} strokeDasharray="2 4" />
+                  <Area {...motion}
                     type="monotone"
                     dataKey="net"
                     name="Net"
@@ -220,8 +225,8 @@ export default function CashFlowPage() {
                   <XAxis dataKey="label" {...axisProps} interval="preserveStartEnd" minTickGap={24} />
                   <YAxis {...axisProps} tickFormatter={(v) => formatMYR(v, true)} width={72} />
                   <Tooltip content={<ChartTooltip formatter={(v) => formatMYR(v)} />} />
-                  <Bar dataKey="Income" fill={CHART_COLORS.income} radius={[4, 4, 0, 0]} maxBarSize={26} />
-                  <Bar dataKey="Expenses" fill={CHART_COLORS.expenses} radius={[4, 4, 0, 0]} maxBarSize={26} />
+                  <Bar {...motion} dataKey="Income" fill={CHART_COLORS.income} radius={[4, 4, 0, 0]} maxBarSize={26} />
+                  <Bar {...motion} dataKey="Expenses" fill={CHART_COLORS.expenses} radius={[4, 4, 0, 0]} maxBarSize={26} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
 from typing import Dict, List, Optional
 
@@ -33,6 +34,7 @@ from . import intents as I
 from . import tools
 from .responder import compose_response
 from .gemini_agent import run_gemini_agent, _step_from_result, MAX_HISTORY_MESSAGES
+from .local_explainer import explain_locally
 
 logger = logging.getLogger(__name__)
 
@@ -118,6 +120,29 @@ class AssistantOrchestrator:
     def __init__(self, db: Session):
         self.db = db
         self.resolver = I.IntentResolver(db)
+        self._route = "direct"
+
+    # Intents whose answer is a direct read of business data. When a message
+    # resolves ONLY to these and does not ask for reasoning, the verified tool
+    # output is returned without a language-model round trip.
+    DIRECT_INTENTS = frozenset({
+        I.GREETING, I.HELP, I.ACCOUNT_BALANCE, I.ACCOUNTS_LIST, I.TRANSACTIONS,
+        I.CARDS_LIST, I.NOTIFICATIONS_LIST, I.TICKETS_LIST, I.DOCUMENTS_LIST,
+        I.CASH_RUNWAY, I.SPENDING_BY_CATEGORY,
+    })
+    _NEEDS_REASONING = re.compile(
+        r"\b(why|explain|should|recommend|advice|advise|suggest|compare|versus|vs\.?|what if|"
+        r"how come|plan|strategy|that|those|it|them|same|previous|earlier|instead|again)\b",
+        re.IGNORECASE,
+    )
+
+    @classmethod
+    def is_direct_request(cls, message: str, resolved) -> bool:
+        if not resolved or len(message) > 160:
+            return False
+        if not all(r.intent in cls.DIRECT_INTENTS for r in resolved):
+            return False
+        return not cls._NEEDS_REASONING.search(message)
 
     # ------------------------------------------------------------------
     # Public entry point
@@ -128,6 +153,7 @@ class AssistantOrchestrator:
         message: str,
         privacy_sensitive: bool = False,
         conversation_id: Optional[int] = None,
+        input_mode: str = "text",
     ) -> Dict:
         business_id = user.business_id
         if not business_id:
@@ -180,6 +206,18 @@ class AssistantOrchestrator:
 
         # --- Confirmation flow for pending card blocks -------------------------
         if primary == I.CONFIRM:
+            if input_mode == "voice":
+                # A spoken "confirm" is never enough for an irreversible action:
+                # speech can be misheard or picked up from the room. The pending
+                # block stays open for the on-screen Confirm button.
+                return self._persisted(
+                    user, conversation_id, message,
+                    self._refusal(
+                        "For your safety, card blocks can't be confirmed by voice. "
+                        "Press the Confirm button on screen, or type “confirm”.",
+                        intents_out,
+                    ),
+                )
             return self._handle_confirm(user, business_id, message, privacy, conversation_id)
         if primary == I.CANCEL:
             cancel_pending_for_user(user.id)
@@ -193,8 +231,13 @@ class AssistantOrchestrator:
         if primary == I.BLOCK_CARD and len(resolved) == 1:
             return self._handle_block_request(user, business_id, resolved[0], privacy, intents_out, conversation_id)
 
+        # --- Fast path: plain data look-ups need no language model ------------
+        direct = self.is_direct_request(message, resolved)
+        self._route = "privacy" if privacy else "direct"
+
         # --- Gemini agent (cloud-allowed, conversation-aware) ------------------
-        if not privacy and not self._llm_disabled():
+        if not privacy and not direct and not self._llm_disabled():
+            self._route = "llm"
             history = self._load_history(user, conversation_id)
             llm_result = run_gemini_agent(
                 db=self.db,
@@ -209,6 +252,8 @@ class AssistantOrchestrator:
                 llm_result["refused"] = False
                 llm_result["actions"] = []
                 return self._persisted(user, conversation_id, message, llm_result)
+            # Gemini unavailable, timed out or failed: answer truthfully from tools.
+            self._route = "fallback"
 
         # --- Deterministic engine (privacy mode, Gemini unavailable, or fallback)
         if primary == I.GREETING:
@@ -236,6 +281,13 @@ class AssistantOrchestrator:
             )
 
         result = self._execute(user, business_id, resolved, privacy, message)
+        # Privacy mode + a reasoning question: a local model (Ollama) may
+        # explain the verified results. It is never a cloud provider, and if
+        # Ollama is absent the deterministic report stands unchanged.
+        if privacy and not direct and result.get("steps") and not result.get("refused"):
+            local_text = explain_locally(message, result["steps"])
+            if local_text:
+                result = {**result, "response": local_text, "provider": "ollama"}
         return self._persisted(user, conversation_id, message, result)
 
     # ------------------------------------------------------------------
@@ -283,6 +335,9 @@ class AssistantOrchestrator:
         return history
 
     def _persisted(self, user: models.User, conversation_id: Optional[int], message: str, result: Dict) -> Dict:
+        if result.get("refused"):
+            result.setdefault("route", "policy")
+        result.setdefault("route", self._route)
         try:
             convo = self._conversation(user, conversation_id)
             self.db.add(models.AssistantMessage(
@@ -493,7 +548,7 @@ class AssistantOrchestrator:
             grounded = grounded and all(step.get("kind") != "EVIDENCE" or step.get("grounded", True) for step in steps)
         composed = compose_response(
             message, steps, privacy_sensitive=privacy, intro=intro, grounded=grounded,
-            llm_explain_enabled=False,
+            llm_explain_enabled=False, route=getattr(self, "_route", None),
         )
         return {
             "response": composed["response"],

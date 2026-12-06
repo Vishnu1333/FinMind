@@ -12,13 +12,18 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { TrendingUp, TrendingDown, Store } from 'lucide-react';
+import {
+  TrendingUp,
+  TrendingDown,
+  Store,
+  PieChart as PieChartIcon,
+} from 'lucide-react';
 import { useApi } from '@/hooks/useApi';
 import { apiErrorMessage } from '@/lib/api';
 import { formatMYR } from '@/lib/format';
 import { Card, CardHeader, Skeleton } from '@/components/ui';
 import { EmptyState, ErrorState, PageHeader } from '@/components/states';
-import { CHART_COLORS, ChartTooltip, axisProps, gridProps } from '@/components/charts';
+import { CHART_COLORS, ChartTooltip, axisProps, gridProps, useChartMotion } from '@/components/charts';
 
 interface SpendingData {
   currency: string;
@@ -37,6 +42,7 @@ interface MerchantsData {
 }
 
 export default function AnalyticsPage() {
+  const motion = useChartMotion();
   const spending = useApi<SpendingData>('/analytics/spending');
   const trend = useApi<TrendData>('/analytics/trends?weeks=12');
   const merchants = useApi<MerchantsData>('/analytics/merchants?limit=8');
@@ -45,7 +51,7 @@ export default function AnalyticsPage() {
   if (loading) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Analytics" subtitle="Understand where your money goes." />
+        <PageHeader icon={<PieChartIcon className="w-5 h-5" />} eyebrow="Financial intelligence" title="Analytics" subtitle="Understand where your money goes." />
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
           {[0, 1].map((i) => (
             <Card key={i} className="p-6">
@@ -90,7 +96,7 @@ export default function AnalyticsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
+      <PageHeader icon={<PieChartIcon className="w-5 h-5" />} eyebrow="Financial intelligence"
         title="Analytics"
         subtitle="Category breakdown, merchant analysis and weekly trends."
       />
@@ -112,7 +118,7 @@ export default function AnalyticsPage() {
             <div className="h-[280px]">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
-                  <Pie
+                  <Pie {...motion}
                     data={pieData}
                     cx="50%"
                     cy="50%"
@@ -199,10 +205,10 @@ export default function AnalyticsPage() {
                       dataKey="label"
                       {...axisProps}
                       width={130}
-                      tick={{ fill: '#5C6B8A', fontSize: 11.5 }}
+                      tick={{ fill: 'var(--chart-axis)', fontSize: 11.5 }}
                     />
                     <Tooltip content={<ChartTooltip formatter={(v) => formatMYR(v)} />} cursor={{ fill: 'rgba(16,23,40,0.03)' }} />
-                    <Bar dataKey="Spend" fill={CHART_COLORS.primary} radius={[0, 5, 5, 0]} maxBarSize={18} />
+                    <Bar {...motion} dataKey="Spend" fill={CHART_COLORS.primary} radius={[0, 5, 5, 0]} maxBarSize={18} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -233,8 +239,8 @@ export default function AnalyticsPage() {
                     <XAxis dataKey="label" {...axisProps} interval="preserveStartEnd" minTickGap={28} />
                     <YAxis {...axisProps} tickFormatter={(v) => formatMYR(v, true)} width={72} />
                     <Tooltip content={<ChartTooltip formatter={(v) => formatMYR(v)} />} cursor={{ fill: 'rgba(16,23,40,0.03)' }} />
-                    <Bar dataKey="Income" fill={CHART_COLORS.income} radius={[4, 4, 0, 0]} maxBarSize={20} />
-                    <Bar dataKey="Expenses" fill={CHART_COLORS.expenses} radius={[4, 4, 0, 0]} maxBarSize={20} />
+                    <Bar {...motion} dataKey="Income" fill={CHART_COLORS.income} radius={[4, 4, 0, 0]} maxBarSize={20} />
+                    <Bar {...motion} dataKey="Expenses" fill={CHART_COLORS.expenses} radius={[4, 4, 0, 0]} maxBarSize={20} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>

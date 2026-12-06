@@ -165,6 +165,22 @@ class TestOrchestrator:
         assert confirmed["grounded"] is True
         assert "4821" in confirmed["response"]
 
+    def test_voice_cannot_confirm_card_block(self, orch, session, provisioned):
+        """A spoken "confirm" (misheard, or from someone else in the room) must not block a card."""
+        self._handle(orch, provisioned, "Block my card ending in 4821.")
+        spoken = orch.handle(provisioned, "confirm", input_mode="voice")
+        card = session.query(models.Card).filter(
+            models.Card.business_id == provisioned.business_id,
+            models.Card.last_four == "4821",
+        ).first()
+        assert card.status == "active"
+        assert "can't be confirmed by voice" in spoken["response"]
+        # The pending confirmation survives, so the on-screen button still works.
+        typed = self._handle(orch, provisioned, "confirm")
+        session.refresh(card)
+        assert card.status == "blocked"
+        assert "4821" in typed["response"]
+
     def test_block_without_suffix_asks_clarification(self, orch, provisioned):
         result = self._handle(orch, provisioned, "Block my card")
         card_actions = result["actions"]

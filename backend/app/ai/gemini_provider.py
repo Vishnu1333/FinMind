@@ -25,11 +25,25 @@ from backend.app.ai.provider import (
     AITimeoutError,
     AIConnectionError,
     AIResponseFormatError,
+    AIQuotaError,
 )
 from backend.app.ai.schemas import ProviderResponse
 
 logger = logging.getLogger(__name__)
 
+
+
+def _json_default(value):
+    """Tool results carry Decimal money values and datetimes; send them as
+    plain JSON numbers / ISO strings instead of failing the whole request."""
+    from decimal import Decimal
+    from datetime import date, datetime
+
+    if isinstance(value, Decimal):
+        return float(value)
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    return str(value)
 
 class _GeminiHTTPError(RuntimeError):
     """HTTP error from the Gemini API, carrying status code and body."""
@@ -144,7 +158,7 @@ class GeminiProvider(AIProvider):
         if gen_config:
             body["generationConfig"] = gen_config
 
-        req_data = json.dumps(body).encode("utf-8")
+        req_data = json.dumps(body, default=_json_default).encode("utf-8")
         req = urllib.request.Request(
             url,
             data=req_data,
@@ -222,6 +236,75 @@ class GeminiProvider(AIProvider):
         )
 
     # ------------------------------------------------------------------
+    # Multimodal (image / audio parts) – one reusable entry point used by the
+    # vision and transcription providers. No separate Gemini integration.
+    # ------------------------------------------------------------------
+    def generate_parts(
+        self,
+        parts: list,
+        models: list,
+        system_instruction: Optional[str] = None,
+        response_schema: Optional[dict] = None,
+        temperature: float = 0.0,
+        max_output_tokens: int = 2048,
+        deadline: Optional[float] = None,
+    ) -> Dict[str, Any]:
+        """Send one user turn made of ``parts`` (text and ``inlineData``) and
+        return ``{"text", "model"}``. Models are tried in order; quota (429),
+        capacity (503) and unknown-model (404) errors move to the next model.
+        ``deadline`` (time.monotonic()) bounds the whole call."""
+        body: Dict[str, Any] = {"contents": [{"role": "user", "parts": parts}]}
+        if system_instruction:
+            body["systemInstruction"] = {"parts": [{"text": system_instruction}]}
+        gen: Dict[str, Any] = {"temperature": temperature, "maxOutputTokens": max_output_tokens}
+        if response_schema:
+            gen["responseMimeType"] = "application/json"
+            gen["responseSchema"] = response_schema
+        body["generationConfig"] = gen
+        data = json.dumps(body).encode("utf-8")
+
+        last_error: Optional[Exception] = None
+        quota_exhausted = 0
+        for model in models:
+            timeout = self.timeout
+            if deadline is not None:
+                timeout = min(timeout, deadline - time.monotonic())
+                if timeout <= 0.5:
+                    break
+            req = urllib.request.Request(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                data=data,
+                headers={"Content-Type": "application/json", "x-goog-api-key": self.api_key},
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=timeout) as response:
+                    payload = json.loads(response.read().decode("utf-8"))
+            except urllib.error.HTTPError as exc:
+                last_error = _GeminiHTTPError(exc.code, exc.read().decode("utf-8", errors="replace")[:300])
+                if exc.code == 429:
+                    quota_exhausted += 1
+                if exc.code in (404, 429, 503, 500):
+                    continue
+                raise AIProviderError(f"Gemini API returned HTTP {exc.code}") from exc
+            except (urllib.error.URLError, TimeoutError, socket.timeout) as exc:
+                last_error = exc
+                continue
+            candidates = payload.get("candidates") or []
+            if not candidates:
+                reason = (payload.get("promptFeedback") or {}).get("blockReason", "no candidates")
+                raise AIResponseFormatError(f"Gemini returned no answer ({reason}).")
+            cparts = (candidates[0].get("content") or {}).get("parts") or []
+            text = "".join(p.get("text", "") for p in cparts if "text" in p).strip()
+            if not text:
+                last_error = AIResponseFormatError("Empty response")
+                continue
+            return {"text": text, "model": model}
+        if quota_exhausted and quota_exhausted == len(models):
+            raise AIQuotaError("The Gemini quota for these models is used up for now.")
+        raise AIProviderError(f"Gemini multimodal request failed on all models: {last_error}")
+
+    # ------------------------------------------------------------------
     # Agentic function calling (REST) – used by the FinMind assistant loop.
     # ------------------------------------------------------------------
     def _chat_turn_once(
@@ -264,7 +347,7 @@ class GeminiProvider(AIProvider):
 
         req = urllib.request.Request(
             f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-            data=json.dumps(body).encode("utf-8"),
+            data=json.dumps(body, default=_json_default).encode("utf-8"),
             headers={"Content-Type": "application/json", "x-goog-api-key": self.api_key},
             method="POST",
         )
@@ -314,6 +397,7 @@ class GeminiProvider(AIProvider):
         temperature: float = 0.2,
         max_output_tokens: int = 4096,
         max_attempts_per_model: int = 2,
+        deadline: Optional[float] = None,
     ) -> Dict[str, Any]:
         """Execute one agent turn against the configured model, transparently
         falling back to alternative models on deprecation (404) or capacity
@@ -326,8 +410,20 @@ class GeminiProvider(AIProvider):
         chain += [m for m in GEMINI_FALLBACK_MODELS if m != self.model]
 
         last_error: Optional[Exception] = None
+        base_timeout = self.timeout
         for model in chain:
             for attempt in range(max(1, max_attempts_per_model)):
+                # A caller-supplied deadline (time.monotonic() value) bounds the
+                # WHOLE turn: per-request timeouts shrink to the time left and no
+                # further model/retry is attempted once it has passed.
+                if deadline is not None:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0.5:
+                        self.timeout = base_timeout
+                        raise AIProviderError(
+                            f"Gemini turn deadline exceeded (last error: {last_error})"
+                        )
+                    self.timeout = min(base_timeout, remaining)
                 try:
                     response = self._chat_turn_once(
                         model=model,
@@ -337,6 +433,7 @@ class GeminiProvider(AIProvider):
                         temperature=temperature,
                         max_output_tokens=max_output_tokens,
                     )
+                    self.timeout = base_timeout
                     response["model"] = model
                     if model != self.model:
                         logger.info("Gemini fallback model used: %s", model)
@@ -346,14 +443,19 @@ class GeminiProvider(AIProvider):
                     # 404 = model unavailable/deprecated, 503/429 = capacity:
                     # both are recoverable by switching model / retrying.
                     if exc.code in (404, 503, 429):
-                        time.sleep(0.8 * (attempt + 1))
+                        backoff = 0.8 * (attempt + 1)
+                        if deadline is not None:
+                            backoff = min(backoff, max(0.0, deadline - time.monotonic() - 0.5))
+                        time.sleep(backoff)
                         continue
+                    self.timeout = base_timeout
                     raise AIProviderError(
                         f"Gemini API returned HTTP {exc.code}: {exc.body}"
                     ) from exc
                 except (AITimeoutError, AIConnectionError) as exc:
                     last_error = exc
                     break  # try the next model in the chain
+        self.timeout = base_timeout
         raise AIProviderError(
             f"Gemini request failed on all models: {last_error}"
         )

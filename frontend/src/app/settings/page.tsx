@@ -1,12 +1,17 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { CheckCircle2 } from 'lucide-react';
+import {
+  CheckCircle2,
+  Settings as SettingsIcon,
+} from 'lucide-react';
 import { useApi } from '@/hooks/useApi';
 import { api, apiErrorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { Card, CardHeader, Button, Input, Select, Toggle, Skeleton } from '@/components/ui';
 import { ErrorState, PageHeader } from '@/components/states';
+import ThemeToggle from '@/components/ThemeToggle';
+import { useTheme } from '@/lib/theme';
 
 interface SettingsData {
   profile_data: Record<string, unknown> | null;
@@ -15,6 +20,7 @@ interface SettingsData {
 }
 
 export default function SettingsPage() {
+  const { transparency, setTransparency } = useTheme();
   const { user } = useAuth();
   const settings = useApi<SettingsData>('/settings/');
   const [profile, setProfile] = useState<Record<string, unknown>>({});
@@ -57,7 +63,7 @@ export default function SettingsPage() {
   if (settings.loading) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Settings" subtitle="Profile, notifications and security preferences." />
+        <PageHeader icon={<SettingsIcon className="w-5 h-5" />} eyebrow="Workspace" title="Settings" subtitle="Profile, notifications and security preferences." />
         {[0, 1].map((i) => (
           <Card key={i} className="p-6">
             <Skeleton className="h-40" />
@@ -75,7 +81,7 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-6 max-w-3xl">
-      <PageHeader
+      <PageHeader icon={<SettingsIcon className="w-5 h-5" />} eyebrow="Workspace"
         title="Settings"
         subtitle="Profile, notifications and security preferences for your workspace."
         actions={
@@ -101,7 +107,7 @@ export default function SettingsPage() {
         <CardHeader title="Account" subtitle="Your sign-in identity for this workspace" />
         <div className="px-6 pb-6 space-y-3">
           <div className="flex items-center gap-3.5">
-            <span className="w-11 h-11 rounded-full bg-ink-950 text-white flex items-center justify-center text-[13px] font-semibold">
+            <span className="w-11 h-11 rounded-full bg-navy-900 text-white flex items-center justify-center text-[13px] font-semibold">
               {(user?.email ?? 'U').slice(0, 2).toUpperCase()}
             </span>
             <div>
@@ -139,6 +145,22 @@ export default function SettingsPage() {
       </Card>
 
       {/* Notifications */}
+      <Card className="animate-fade-up stagger-2">
+        <CardHeader
+          title="Appearance"
+          subtitle="Light, dark, or follow your device. Saved in this browser."
+          action={<ThemeToggle showLabels />}
+        />
+        <div className="px-6 pb-6 border-t border-line pt-4">
+          <Toggle
+            checked={transparency === 'reduced'}
+            onChange={(v) => setTransparency(v ? 'reduced' : 'auto')}
+            label="Reduce transparency"
+            description="Replace glass navigation and menus with solid surfaces. FinMind also follows your device's reduce-transparency and reduce-motion settings."
+          />
+        </div>
+      </Card>
+
       <Card className="animate-fade-up stagger-2">
         <CardHeader title="Notification preferences" subtitle="Choose what FinMind tells you about" />
         <div className="px-6 pb-6 space-y-4">

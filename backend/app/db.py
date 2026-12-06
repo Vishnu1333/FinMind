@@ -64,7 +64,7 @@ def get_db():
         db.close()
 
 # Import ORM models to ensure metadata is populated
-from backend.app.models import business_models, document_models
+from backend.app.models import business_models, document_models, banking_models
 
 # Ensure pgvector extension is available in PostgreSQL (optional)
 if engine.dialect.name == "postgresql":

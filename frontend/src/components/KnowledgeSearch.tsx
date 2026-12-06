@@ -77,7 +77,7 @@ export default function KnowledgeSearch() {
             <button
               key={ex}
               onClick={() => void runQuery(ex)}
-              className="focus-ring rounded-full border border-ink-950/10 bg-white px-3.5 py-1.5 text-[12.5px] text-ink-600 hover:border-primary-500/40 hover:text-primary-600 transition-colors"
+              className="focus-ring rounded-full border border-ink-950/10 bg-surface px-3.5 py-1.5 text-[12.5px] text-ink-600 hover:border-primary-500/40 hover:text-primary-600 transition-colors"
             >
               {ex}
             </button>

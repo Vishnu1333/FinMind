@@ -36,7 +36,11 @@ async function handleResponse<T>(response: Response): Promise<T> {
         detail = rawDetail;
       } else if (Array.isArray(rawDetail)) {
         detail = rawDetail
-          .map((item: any) => (typeof item === 'object' && item?.msg ? item.msg : String(item)))
+          .map((item: unknown) =>
+            typeof item === 'object' && item !== null && 'msg' in item
+              ? String((item as { msg: unknown }).msg)
+              : String(item),
+          )
           .join('; ');
       } else {
         detail = JSON.stringify(rawDetail);
@@ -48,6 +52,46 @@ async function handleResponse<T>(response: Response): Promise<T> {
   }
 
   return data as T;
+}
+
+/**
+ * multipart upload with real byte progress (fetch cannot report upload
+ * progress). Errors are raised as ApiError with the server's detail message.
+ */
+export function uploadWithProgress<T>(
+  endpoint: string,
+  form: FormData,
+  onProgress: (fraction: number) => void,
+): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${BASE_URL}${endpoint}`);
+    const token = typeof window !== 'undefined' ? window.localStorage.getItem('finmind_token') : null;
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress(e.loaded / e.total);
+    };
+    xhr.upload.onload = () => onProgress(1);
+    xhr.onload = () => {
+      let data: unknown = xhr.responseText;
+      try {
+        data = JSON.parse(xhr.responseText);
+      } catch {
+        /* non-JSON body */
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(data as T);
+        return;
+      }
+      const detail =
+        data && typeof data === 'object' && 'detail' in data
+          ? String((data as { detail: unknown }).detail)
+          : xhr.statusText || 'Upload failed';
+      reject(new ApiError(xhr.status, detail));
+    };
+    xhr.onerror = () => reject(new ApiError(0, 'Network error during upload'));
+    xhr.send(form);
+  });
 }
 
 export const api = {
@@ -110,6 +154,22 @@ export const api = {
       body: JSON.stringify(body ?? {}),
     });
     return handleResponse<T>(response);
+  },
+
+  /** Download an authenticated file (e.g. a CSV statement) and save it in the browser. */
+  download: async (endpoint: string, fallbackName: string): Promise<void> => {
+    const response = await fetch(`${BASE_URL}${endpoint}`, { headers: api.getHeaders(false) });
+    if (!response.ok) await handleResponse(response);
+    const blob = await response.blob();
+    const match = /filename="([^"]+)"/.exec(response.headers.get('content-disposition') || '');
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = match?.[1] || fallbackName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   },
 
   delete: async <T>(endpoint: string): Promise<T> => {
