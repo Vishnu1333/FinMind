@@ -41,6 +41,7 @@ FinMind/
 ├── data/             # Data assets, schemas, models, and manifests
 ├── docs/             # Project documentation
 ├── frontend/         # Next.js application
+├── mobile/           # Expo app for iPhone and Android
 ├── ml/               # Machine-learning code
 ├── scripts/          # Setup, ingestion, and training utilities
 ├── requirements.txt  # Python dependencies
@@ -119,6 +120,10 @@ The API is under `/banking` (`backend/app/api/banking.py`); tests are in `backen
 
 * The earlier Ocean Glass redesign (accessibility notes and measurements): `docs/OCEAN_GLASS_REDESIGN_REPORT.md`
 * Screenshots of the earlier Ocean Glass pages: `docs/screenshots/ocean-glass/`
+
+## Mobile app
+
+`mobile/` holds the FinMind app for iPhone and Android, built with Expo. It has Home, Payments, Budgets, Assistant, Cards, Transactions and Notifications, all running on the same backend. To try it on your phone with Expo Go, see `mobile/README.md`.
 
 ## Voice and photos
 
