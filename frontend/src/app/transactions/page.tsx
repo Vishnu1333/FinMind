@@ -6,11 +6,14 @@ import {
   Search,
   ChevronLeft,
   ChevronRight,
+  Plus,
+  Trash2,
 } from 'lucide-react';
 import { useApi } from '@/hooks/useApi';
-import { apiErrorMessage } from '@/lib/api';
+import { api, apiErrorMessage } from '@/lib/api';
 import { formatMYR, formatDate } from '@/lib/format';
-import { Card, Badge, Button, Input, Select, Skeleton, cn } from '@/components/ui';
+import { Card, Badge, Button, Input, Modal, Select, Skeleton, cn } from '@/components/ui';
+import { RecordMoneyDialog } from '@/components/money-forms';
 import { EmptyState, ErrorState, PageHeader } from '@/components/states';
 
 interface Transaction {
@@ -37,6 +40,28 @@ export default function TransactionsPage() {
   const [type, setType] = useState('');
   const [category, setCategory] = useState('');
   const [page, setPage] = useState(0);
+  const [tick, setTick] = useState(0);
+  const [recording, setRecording] = useState(false);
+  const [removing, setRemoving] = useState<Transaction | null>(null);
+  const [removeBusy, setRemoveBusy] = useState(false);
+  const [removeError, setRemoveError] = useState('');
+  const accounts = useApi<{ id: number; name: string; balance: number }[]>('/accounts', [tick]);
+  const refresh = () => setTick((t) => t + 1);
+
+  const remove = async () => {
+    if (!removing) return;
+    setRemoveBusy(true);
+    setRemoveError('');
+    try {
+      await api.delete(`/transactions/${removing.id}`);
+      setRemoving(null);
+      refresh();
+    } catch (e) {
+      setRemoveError(e instanceof Error ? e.message : 'Could not delete it.');
+    } finally {
+      setRemoveBusy(false);
+    }
+  };
 
   const categories = useApi<Category[]>('/categories');
 
@@ -50,7 +75,7 @@ export default function TransactionsPage() {
     return `/transactions?${params.toString()}`;
   }, [search, type, category, page]);
 
-  const transactions = useApi<Transaction[]>(query, [query]);
+  const transactions = useApi<Transaction[]>(query, [query, tick]);
 
   const filtersActive = !!search.trim() || !!type || !!category;
   const rows = transactions.data ?? [];
@@ -66,10 +91,46 @@ export default function TransactionsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={<ArrowLeftRight className="w-5 h-5" />} eyebrow="Banking"
+      <PageHeader icon={<ArrowLeftRight className="w-5 h-5" />} eyebrow="Money"
         title="Transactions"
-        subtitle="Search, filter and review every movement of money."
+        subtitle="Search, review and correct everything you've recorded."
+        actions={
+          <Button onClick={() => setRecording(true)}>
+            <Plus className="w-4 h-4" /> Record money
+          </Button>
+        }
       />
+      <RecordMoneyDialog
+        open={recording}
+        onClose={() => setRecording(false)}
+        onSaved={refresh}
+        accounts={accounts.data ?? []}
+        categories={categories.data ?? []}
+      />
+      <Modal
+        open={!!removing}
+        onClose={() => !removeBusy && setRemoving(null)}
+        title="Delete this entry?"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setRemoving(null)} disabled={removeBusy}>
+              Cancel
+            </Button>
+            <Button variant="danger" onClick={remove} loading={removeBusy}>
+              Delete
+            </Button>
+          </>
+        }
+      >
+        {removing && (
+          <p className="text-[13.5px] text-ink-600">
+            {removing.merchant || removing.description || 'This entry'}, {removing.type === 'credit' ? '+' : '−'}
+            {formatMYR(removing.amount)} on {formatDate(removing.timestamp)}. Deleting it removes it from your balances,
+            charts and budgets.
+          </p>
+        )}
+        {removeError && <p className="mt-3 text-[13px] text-negative-600" role="alert">{removeError}</p>}
+      </Modal>
 
       {/* Filters */}
       <div className="glass glass-specular rounded-[18px] p-4 animate-fade-up relative z-10">
@@ -172,6 +233,9 @@ export default function TransactionsPage() {
                     <th className="px-6 py-3 text-[11px] font-semibold uppercase tracking-wide text-ink-500 text-right">
                       Amount
                     </th>
+                    <th className="w-12 px-3 py-3">
+                      <span className="sr-only">Delete</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="list-stagger divide-y divide-ink-950/[0.05]">
@@ -205,6 +269,19 @@ export default function TransactionsPage() {
                       >
                         {t.type === 'credit' ? '+' : '−'}
                         {formatMYR(t.amount)}
+                      </td>
+                      <td className="px-3 py-3.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRemoveError('');
+                            setRemoving(t);
+                          }}
+                          aria-label={`Delete ${t.merchant || t.description || 'entry'}`}
+                          className="focus-ring p-1.5 rounded-lg text-ink-400 hover:text-negative-600 hover:bg-negative-50"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </td>
                     </tr>
                   ))}

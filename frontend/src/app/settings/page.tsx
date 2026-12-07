@@ -3,12 +3,13 @@
 import { useEffect, useState } from 'react';
 import {
   CheckCircle2,
+  Trash2,
   Settings as SettingsIcon,
 } from 'lucide-react';
 import { useApi } from '@/hooks/useApi';
-import { api, apiErrorMessage } from '@/lib/api';
+import { api, ApiError, apiErrorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { Card, CardHeader, Button, Input, Select, Toggle, Skeleton } from '@/components/ui';
+import { Card, CardHeader, Button, Input, Modal, Select, Toggle, Skeleton } from '@/components/ui';
 import { ErrorState, PageHeader } from '@/components/states';
 import ThemeToggle from '@/components/ThemeToggle';
 import { useTheme } from '@/lib/theme';
@@ -21,7 +22,7 @@ interface SettingsData {
 
 export default function SettingsPage() {
   const { transparency, setTransparency } = useTheme();
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const settings = useApi<SettingsData>('/settings/');
   const [profile, setProfile] = useState<Record<string, unknown>>({});
   const [security, setSecurity] = useState<Record<string, unknown>>({});
@@ -183,12 +184,9 @@ export default function SettingsPage() {
       <Card className="animate-fade-up stagger-3">
         <CardHeader title="Security preferences" subtitle="Saved to your business security profile" />
         <div className="px-6 pb-6 space-y-4">
-          <Toggle
-            checked={!!security['2fa']}
-            onChange={(v) => setSecurity({ ...security, '2fa': v })}
-            label="Two-factor authentication preference"
-            description="Records your preference for an additional sign-in factor."
-          />
+          <p className="text-[13.5px] text-ink-700">
+            Every sign-in is confirmed with a 6-digit code sent to {user?.email ?? 'your email'}, after your password.
+          </p>
           <p className="text-[12px] text-ink-400 leading-relaxed">
             Sessions are protected by short-lived signed tokens and refresh automatically only with
             your stored credentials. Privacy-sensitive AI requests are routed exclusively to local
@@ -196,6 +194,82 @@ export default function SettingsPage() {
           </p>
         </div>
       </Card>
+
+      <DeleteAccountCard businessName={user?.business_name} onDeleted={() => logout()} />
     </div>
+  );
+}
+
+/** Permanently delete the user's business and everything recorded in it. */
+function DeleteAccountCard({ businessName, onDeleted }: { businessName?: string; onDeleted: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const close = () => {
+    if (busy) return;
+    setOpen(false);
+    setPassword('');
+    setError('');
+  };
+
+  const confirm = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await api.post('/auth/delete-account', { password });
+      api.clearToken();
+      onDeleted();
+    } catch (e) {
+      setError(e instanceof ApiError && e.status === 401 ? 'That password isn’t right.' : e instanceof Error ? e.message : 'Could not delete the account.');
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card className="animate-fade-up stagger-4">
+      <CardHeader title="Delete account" subtitle="Remove your business and everything in it" />
+      <div className="px-6 pb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <p className="text-[13px] text-ink-500 max-w-md">
+          This permanently deletes your accounts, everything you&apos;ve recorded, budgets, goals, documents and assistant
+          history. It can&apos;t be undone.
+        </p>
+        <Button variant="danger" onClick={() => setOpen(true)}>
+          <Trash2 className="w-4 h-4" /> Delete account
+        </Button>
+      </div>
+      <Modal
+        open={open}
+        onClose={close}
+        title="Delete your account?"
+        footer={
+          <>
+            <Button variant="secondary" onClick={close} disabled={busy}>
+              Cancel
+            </Button>
+            <Button variant="danger" onClick={confirm} loading={busy} disabled={!password}>
+              Delete everything
+            </Button>
+          </>
+        }
+      >
+        <p className="text-[13.5px] text-ink-600">
+          This permanently deletes {businessName ?? 'your business'} and all of its data. Enter your password to confirm.
+        </p>
+        <Input
+          className="mt-4"
+          type="password"
+          autoComplete="current-password"
+          placeholder="Your password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && password) confirm();
+          }}
+        />
+        {error && <p className="mt-3 text-[13px] text-negative-600" role="alert">{error}</p>}
+      </Modal>
+    </Card>
   );
 }

@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { Sparkles, ArrowRight } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { Button, Input } from '@/components/ui';
+import { CodeStep, needsCode, type CodeChallenge, type SignInReply } from '@/components/code-step';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -16,6 +17,7 @@ export default function RegisterPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [challenge, setChallenge] = useState<CodeChallenge | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -24,12 +26,16 @@ export default function RegisterPage() {
     try {
       // Clear any previous token before registering a new workspace
       api.clearToken();
-      // Registration returns tokens directly — no second login call needed.
-      const response = await api.post<{ access_token: string }>('/auth/register', {
-        email: email.trim(),
+      // With sign-in codes on, the server emails a code to confirm the address first.
+      const response = await api.post<SignInReply>('/auth/register', {
+        email: email.trim().toLowerCase(),
         password,
         business_name: businessName.trim(),
       });
+      if (needsCode(response)) {
+        setChallenge(response);
+        return;
+      }
       api.setToken(response.access_token);
       router.replace('/dashboard');
     } catch (err) {
@@ -78,12 +84,27 @@ export default function RegisterPage() {
           </span>
         </div>
 
+        {challenge ? (
+          <CodeStep
+            challenge={challenge}
+            onSignedIn={(token) => {
+              api.setToken(token);
+              router.replace('/dashboard');
+            }}
+            onRestart={(message) => {
+              setChallenge(null);
+              setPassword('');
+              setError(message ?? '');
+            }}
+          />
+        ) : (
+        <>
         <h1 className="text-[24px] font-semibold tracking-tight text-ink-950">
           Create your workspace
         </h1>
         <p className="text-[14px] text-ink-500 mt-1">
-          Your business gets a simulated banking environment with accounts, cards and six months of
-          transaction history to explore.
+          Start with an empty workspace: add your accounts and record money in and out. We&apos;ll email
+          you a code to confirm your address.
         </p>
 
         {error && (
@@ -149,6 +170,8 @@ export default function RegisterPage() {
             Sign in
           </Link>
         </p>
+        </>
+        )}
       </div>
     </div>
   );

@@ -22,10 +22,14 @@ export function setUnauthorizedHandler(fn: () => void) {
 
 async function handleResponse<T>(response: Response): Promise<T> {
   const isJson = response.headers.get('content-type')?.includes('application/json');
-  const data = isJson ? await response.json() : await response.text();
+  // 204 No Content (deletes) has no body even when a JSON content type is sent.
+  const raw = response.status === 204 ? '' : await response.text();
+  const data = isJson && raw ? JSON.parse(raw) : raw;
 
   if (!response.ok) {
-    if (response.status === 401) {
+    // A 401 from the sign-in endpoints means a wrong password or code, not an
+    // expired session, so it must not sign the user out.
+    if (response.status === 401 && !/\/auth\//.test(new URL(response.url).pathname)) {
       api.clearToken();
       onUnauthorized?.();
     }
@@ -125,7 +129,7 @@ export const api = {
   },
 
   get: async <T>(endpoint: string): Promise<T> => {
-    const isPublicAuth = endpoint.startsWith('/auth/register') || endpoint.startsWith('/auth/login');
+    const isPublicAuth = endpoint.startsWith('/auth/register') || endpoint.startsWith('/auth/login') || endpoint.startsWith('/auth/otp/');
     const response = await fetch(`${BASE_URL}${endpoint}`, {
       method: 'GET',
       headers: api.getHeaders(true, isPublicAuth),
@@ -138,7 +142,7 @@ export const api = {
     body?: unknown,
     isFormData: boolean = false,
   ): Promise<T> => {
-    const isPublicAuth = endpoint.startsWith('/auth/register') || endpoint.startsWith('/auth/login');
+    const isPublicAuth = endpoint.startsWith('/auth/register') || endpoint.startsWith('/auth/login') || endpoint.startsWith('/auth/otp/');
     const response = await fetch(`${BASE_URL}${endpoint}`, {
       method: 'POST',
       headers: api.getHeaders(!isFormData, isPublicAuth),

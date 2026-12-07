@@ -6,7 +6,8 @@ from jose import jwt, JWTError
 
 # Load JWT configuration from environment variables (do not expose private keys)
 JWT_PRIVATE_KEY = os.getenv('JWT_PRIVATE_KEY', 'secret')
-JWT_PUBLIC_KEY = os.getenv('JWT_PUBLIC_KEY', 'secret')
+# HS256 is symmetric: the verifying key is the signing key unless set apart.
+JWT_PUBLIC_KEY = os.getenv('JWT_PUBLIC_KEY') or JWT_PRIVATE_KEY
 JWT_ISSUER = os.getenv('JWT_ISSUER', 'finmind')
 JWT_AUDIENCE = os.getenv('JWT_AUDIENCE', 'finmind-api')
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv('ACCESS_TOKEN_EXPIRE_MINUTES', '15'))
@@ -19,7 +20,7 @@ if os.getenv('APP_ENV', '').strip().lower() == 'production' and (
     JWT_PRIVATE_KEY in ('', 'secret') or len(JWT_PRIVATE_KEY) < 32
 ):
     raise RuntimeError(
-        'APP_ENV=production needs JWT_PRIVATE_KEY (and the same JWT_PUBLIC_KEY) set to a random '
+        'APP_ENV=production needs JWT_PRIVATE_KEY set to a random '
         'secret of at least 32 characters.'
     )
 

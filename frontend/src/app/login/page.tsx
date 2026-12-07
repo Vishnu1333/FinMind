@@ -5,12 +5,13 @@ import { AmbientBackdrop } from '@/components/graphics';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowRight, LineChart, Send, ShieldCheck, Sparkles, Target } from 'lucide-react';
+import { ArrowRight, LineChart, ShieldCheck, Sparkles, Target, Wallet } from 'lucide-react';
 import { api, ApiError } from '@/lib/api';
 import { Button, Input } from '@/components/ui';
+import { CodeStep, needsCode, type CodeChallenge, type SignInReply } from '@/components/code-step';
 
 const BRAND_FEATURES = [
-  { icon: Send, title: 'Move money', text: 'Transfers, payees and scheduled payments.' },
+  { icon: Wallet, title: 'Record money', text: 'Money in and out, in seconds.' },
   { icon: Target, title: 'Budgets & goals', text: 'Monthly limits and savings targets.' },
   { icon: LineChart, title: 'Cash-flow forecasts', text: 'See runway and what is coming.' },
   { icon: Sparkles, title: 'AI assistant', text: 'Ask by text, voice or photo.' },
@@ -23,6 +24,7 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [challenge, setChallenge] = useState<CodeChallenge | null>(null);
 
   useEffect(() => {
     if (api.getToken()) {
@@ -42,10 +44,14 @@ export default function LoginPage() {
     setIsLoading(true);
     try {
       api.clearToken();
-      const response = await api.post<{ access_token: string }>('/auth/login', {
-        email: email.trim(),
+      const response = await api.post<SignInReply>('/auth/login', {
+        email: email.trim().toLowerCase(),
         password,
       });
+      if (needsCode(response)) {
+        setChallenge(response);
+        return;
+      }
       api.setToken(response.access_token);
       router.replace('/dashboard');
     } catch (err) {
@@ -84,13 +90,13 @@ export default function LoginPage() {
         </div>
         <div className="relative animate-fade-up">
           <h1 className="text-[44px] leading-[1.06] font-semibold tracking-[-0.03em] text-ink-950 max-w-lg text-balance">
-            Business banking.
+            Your business money.
             <br />
-            <span className="text-primary-600">Made intelligent.</span>
+            <span className="text-primary-600">Tracked and explained.</span>
           </h1>
           <p className="mt-5 text-[17px] text-ink-600 max-w-md leading-relaxed">
-            Move money, plan budgets, control cards and understand your cash flow — with an AI assistant that answers
-            from your real data.
+            Record money in and out, plan budgets and goals, and understand your cash flow — with an AI assistant that
+            answers from what you recorded.
           </p>
           <div className="mt-10 grid grid-cols-2 gap-3 max-w-lg list-stagger">
             {BRAND_FEATURES.map(({ icon: Icon, title, text }) => (
@@ -105,7 +111,7 @@ export default function LoginPage() {
           </div>
         </div>
         <p className="relative text-[12px] text-ink-500 flex items-center gap-1.5">
-          <ShieldCheck className="w-3.5 h-3.5" /> Simulated banking environment. Your data stays in your business workspace.
+          <ShieldCheck className="w-3.5 h-3.5" /> FinMind is not a bank and never moves real money. Sign-in is confirmed with a code sent to your email.
         </p>
       </div>
 
@@ -121,6 +127,21 @@ export default function LoginPage() {
             </span>
           </div>
 
+          {challenge ? (
+            <CodeStep
+              challenge={challenge}
+              onSignedIn={(token) => {
+                api.setToken(token);
+                router.replace('/dashboard');
+              }}
+              onRestart={(message) => {
+                setChallenge(null);
+                setPassword('');
+                setError(message ?? '');
+              }}
+            />
+          ) : (
+          <>
           <h2 className="text-[24px] font-semibold tracking-tight text-ink-950">Welcome back</h2>
           <p className="text-[14px] text-ink-500 mt-1">Sign in to your FinMind workspace.</p>
 
@@ -165,7 +186,7 @@ export default function LoginPage() {
               />
             </div>
             <Button type="submit" loading={isLoading} className="w-full mt-2">
-              Sign in
+              Continue
               {!isLoading && <ArrowRight className="w-4 h-4" />}
             </Button>
           </form>
@@ -176,6 +197,8 @@ export default function LoginPage() {
               Create a business account
             </Link>
           </p>
+          </>
+          )}
         </div>
       </div>
     </div>

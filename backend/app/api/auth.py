@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
@@ -33,11 +33,48 @@ def get_current_user(token: str = Depends(oauth_scheme), db: Session = Depends(g
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
     return user
 
-@router.post("/register", response_model=schemas.Token)
+def _tokens(user: models.User) -> dict:
+    access_token = create_access_token({"sub": str(user.id), "business_id": user.business_id})
+    refresh_token = create_refresh_token(user.id)
+    return schemas.Token(access_token=access_token, refresh_token=refresh_token).model_dump()
+
+
+def _remove_user(db: Session, user: models.User) -> None:
+    """Delete a user, and their business too if nobody else uses it."""
+    others = (
+        db.query(models.User)
+        .filter(models.User.business_id == user.business_id, models.User.id != user.id)
+        .count()
+    )
+    business = db.query(models.Business).filter(models.Business.id == user.business_id).first()
+    if business is not None and others == 0:
+        db.delete(business)  # database cascades remove everything that belongs to it
+    else:
+        db.delete(user)
+
+
+def _challenge(db: Session, user: models.User, purpose: str) -> dict:
+    from ..services import otp_service
+    try:
+        return otp_service.start(db, user, purpose).body()
+    except otp_service.OtpError as e:
+        raise HTTPException(status_code=e.status, detail=e.message)
+
+
+@router.post("/register")
 def register(user_in: schemas.UserCreate, db: Session = Depends(get_db)):
-    # Ensure email uniqueness
-    if _get_user_by_email(db, user_in.email):
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An account with this email already exists")
+    """Create the account. With sign-in codes on, the reply asks for the code
+    emailed to the new address instead of returning tokens straight away."""
+    from .. import config
+    existing = _get_user_by_email(db, user_in.email)
+    if existing is not None:
+        if config.LOGIN_OTP and not existing.email_verified:
+            # Never confirmed: whoever made it didn't own the inbox, so the
+            # address is free again for the person who does.
+            _remove_user(db, existing)
+            db.commit()
+        else:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An account with this email already exists")
     # Ensure business name uniqueness
     existing_business = db.query(models.Business).filter(models.Business.name == user_in.business_name).first()
     if existing_business:
@@ -51,6 +88,7 @@ def register(user_in: schemas.UserCreate, db: Session = Depends(get_db)):
         email=user_in.email,
         hashed_password=hash_password(user_in.password),
         business_id=business.id,
+        email_verified=not config.LOGIN_OTP,
     )
     db.add(user)
     db.commit()
@@ -58,23 +96,60 @@ def register(user_in: schemas.UserCreate, db: Session = Depends(get_db)):
 
     # Set up the new business. Demo data (simulated accounts and history) is
     # only added when DEMO_DATA is switched on; real users start empty.
-    from .. import config
     from ..services.provisioning_service import ProvisioningService
     ProvisioningService(db).provision(business, user, demo=config.DEMO_DATA)
 
-    # Create tokens
-    access_token = create_access_token({"sub": str(user.id), "business_id": user.business_id})
-    refresh_token = create_refresh_token(user.id)
-    return schemas.Token(access_token=access_token, refresh_token=refresh_token)
+    if config.LOGIN_OTP:
+        try:
+            return _challenge(db, user, "signup")
+        except HTTPException:
+            # The code couldn't be sent: don't leave an account nobody can finish.
+            _remove_user(db, user)
+            db.commit()
+            raise
+    return _tokens(user)
 
-@router.post("/login", response_model=schemas.Token)
+@router.post("/login")
 def login(user_in: schemas.UserLogin, db: Session = Depends(get_db)):
+    """Check the password. With sign-in codes on, the reply asks for the code
+    emailed to the account; tokens come from /auth/otp/verify."""
+    from .. import config
     user = _get_user_by_email(db, user_in.email)
     if not user or not verify_password(user_in.password, user.hashed_password):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
-    access_token = create_access_token({"sub": str(user.id), "business_id": user.business_id})
-    refresh_token = create_refresh_token(user.id)
-    return schemas.Token(access_token=access_token, refresh_token=refresh_token)
+    if config.LOGIN_OTP:
+        return _challenge(db, user, "signup" if not user.email_verified else "login")
+    return _tokens(user)
+
+
+class OtpVerifyRequest(BaseModel):
+    challenge_id: str = Field(..., min_length=1, max_length=128)
+    code: str = Field(..., min_length=1, max_length=16)
+
+
+class OtpResendRequest(BaseModel):
+    challenge_id: str = Field(..., min_length=1, max_length=128)
+
+
+@router.post("/otp/verify", response_model=schemas.Token)
+def otp_verify(body: OtpVerifyRequest, db: Session = Depends(get_db)):
+    """Finish signing in with the emailed code."""
+    from ..services import otp_service
+    try:
+        user = otp_service.verify(db, body.challenge_id, body.code)
+    except otp_service.OtpError as e:
+        raise HTTPException(status_code=e.status, detail=e.message)
+    return _tokens(user)
+
+
+@router.post("/otp/resend")
+def otp_resend(body: OtpResendRequest, db: Session = Depends(get_db)):
+    """Send a fresh code for the same sign-in."""
+    from ..services import otp_service
+    try:
+        return otp_service.resend(db, body.challenge_id).body()
+    except otp_service.OtpError as e:
+        raise HTTPException(status_code=e.status, detail=e.message)
 
 @router.get("/me", response_model=schemas.MeResponse)
 def read_me(current_user: models.User = Depends(get_current_user)):
@@ -127,14 +202,5 @@ def delete_my_account(
     """
     if not verify_password(body.password, current_user.hashed_password):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="That password isn't right.")
-    business = db.query(models.Business).filter(models.Business.id == current_user.business_id).first()
-    others = (
-        db.query(models.User)
-        .filter(models.User.business_id == current_user.business_id, models.User.id != current_user.id)
-        .count()
-    )
-    if business is not None and others == 0:
-        db.delete(business)  # database cascades remove everything that belongs to it
-    else:
-        db.delete(current_user)
+    _remove_user(db, current_user)
     db.commit()

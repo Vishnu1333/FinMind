@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -9,7 +9,7 @@ import { Banner, Button, Card, Field, Segmented, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { API_URL, ApiError, errorText } from '@/lib/api';
-import { useAuth } from '@/lib/auth';
+import { useAuth, type CodeChallenge } from '@/lib/auth';
 
 const FEATURES: { icon: IconName; text: string }[] = [
   { icon: 'cash', text: 'Record money in and out in seconds' },
@@ -22,7 +22,7 @@ type Mode = 'signin' | 'signup';
 
 export default function Login() {
   const c = useTheme();
-  const { signIn, signUp } = useAuth();
+  const { signIn, signUp, verifyCode, resendCode } = useAuth();
   const [mode, setMode] = useState<Mode>('signin');
   const [business, setBusiness] = useState('');
   const [email, setEmail] = useState('');
@@ -30,7 +30,61 @@ export default function Login() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [challenge, setChallenge] = useState<CodeChallenge | null>(null);
+  const [code, setCode] = useState('');
+  const [wait, setWait] = useState(0);
+  const [notice, setNotice] = useState<string | null>(null);
+
   const signingUp = mode === 'signup';
+
+  // Count down until another code may be sent.
+  useEffect(() => {
+    if (wait <= 0) return;
+    const t = setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
+
+  const askForCode = (next: CodeChallenge) => {
+    setChallenge(next);
+    setCode('');
+    setWait(next.resend_in);
+    setBusy(false);
+  };
+
+  const confirm = async () => {
+    if (!challenge) return;
+    const digits = code.replace(/\D/g, '');
+    if (digits.length !== 6) {
+      setError('Enter the 6-digit code from the email.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await verifyCode(challenge.challenge_id, digits);
+    } catch (e) {
+      // An expired or used-up code means starting again from the password.
+      if (e instanceof ApiError && (e.status === 410 || e.status === 429) && /Sign in again/.test(e.message)) {
+        setChallenge(null);
+        setPassword('');
+      }
+      setError(errorText(e));
+      setBusy(false);
+    }
+  };
+
+  const resend = async () => {
+    if (!challenge || wait > 0) return;
+    setError(null);
+    setNotice(null);
+    try {
+      const next = await resendCode(challenge.challenge_id);
+      askForCode(next);
+      setNotice(`A new code is on its way to ${next.email_hint}.`);
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
 
   const submit = async () => {
     if (signingUp && !business.trim()) {
@@ -48,8 +102,13 @@ export default function Login() {
     setBusy(true);
     setError(null);
     try {
-      if (signingUp) await signUp(email.trim().toLowerCase(), password, business.trim());
-      else await signIn(email.trim().toLowerCase(), password);
+      const next = signingUp
+        ? await signUp(email.trim().toLowerCase(), password, business.trim())
+        : await signIn(email.trim().toLowerCase(), password);
+      if (next) {
+        setNotice(null);
+        askForCode(next);
+      }
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) setError('That email and password don’t match an account.');
       else if (e instanceof ApiError && e.status === 422) setError('Check the email address and use a password of at least 8 characters.');
@@ -78,6 +137,48 @@ export default function Login() {
             </Rise>
 
             <Rise index={2}>
+            {challenge ? (
+              <Card style={{ gap: Spacing.four }}>
+                <View style={{ gap: 4 }}>
+                  <T variant="headline">{challenge.purpose === 'signup' ? 'Confirm your email' : 'Check your email'}</T>
+                  <T tone="secondary">
+                    We sent a 6-digit code to {challenge.email_hint}. It expires in {Math.round(challenge.expires_in / 60)} minutes.
+                  </T>
+                </View>
+                <Field
+                  label="Code"
+                  value={code}
+                  onChangeText={(t) => setCode(t.replace(/[^0-9]/g, '').slice(0, 6))}
+                  keyboardType="number-pad"
+                  autoComplete="one-time-code"
+                  textContentType="oneTimeCode"
+                  placeholder="123456"
+                  maxLength={6}
+                  returnKeyType="go"
+                  onSubmitEditing={confirm}
+                />
+                {notice ? <T variant="footnote" tone="secondary">{notice}</T> : null}
+                {error ? <Banner text={error} /> : null}
+                <Button title={challenge.purpose === 'signup' ? 'Confirm and continue' : 'Sign in'} onPress={confirm} loading={busy} />
+                <Button
+                  title={wait > 0 ? `Send a new code in ${wait}s` : 'Send a new code'}
+                  variant="plain"
+                  onPress={resend}
+                  disabled={wait > 0 || busy}
+                />
+                <Button
+                  title="Use a different account"
+                  variant="plain"
+                  onPress={() => {
+                    setChallenge(null);
+                    setCode('');
+                    setError(null);
+                    setNotice(null);
+                  }}
+                  disabled={busy}
+                />
+              </Card>
+            ) : (
             <Card style={{ gap: Spacing.four }}>
               <Segmented<Mode>
                 value={mode}
@@ -125,8 +226,9 @@ export default function Login() {
                 onSubmitEditing={submit}
               />
               {error ? <Banner text={error} /> : null}
-              <Button title={signingUp ? 'Create account' : 'Sign in'} onPress={submit} loading={busy} />
+              <Button title={signingUp ? 'Create account' : 'Continue'} onPress={submit} loading={busy} />
             </Card>
+            )}
             </Rise>
 
             <View style={{ gap: Spacing.three, marginTop: Spacing.two }}>

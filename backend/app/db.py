@@ -91,6 +91,7 @@ if engine.dialect.name == "postgresql":
         with engine.begin() as conn:
             conn.execute(text("ALTER TABLE transactions ADD COLUMN IF NOT EXISTS merchant VARCHAR"))
             conn.execute(text("ALTER TABLE documents ADD COLUMN IF NOT EXISTS failure_reason VARCHAR"))
+            conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT TRUE"))
     except Exception:
         # Never block startup because of a schema sync issue; the column
         # is nullable and only used for optional merchant analytics.

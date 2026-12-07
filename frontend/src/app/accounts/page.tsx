@@ -1,8 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronDown, Download, Landmark, Send, Wallet } from 'lucide-react';
-import Link from 'next/link';
+import { ChevronDown, Download, Landmark, Plus, Wallet } from 'lucide-react';
 import { useApi } from '@/hooks/useApi';
 import { AnimatedNumber } from '@/components/glass';
 import { api, apiErrorMessage } from '@/lib/api';
@@ -10,6 +9,7 @@ import { isoDay } from '@/lib/banking';
 import { formatMYR, formatDate } from '@/lib/format';
 import { Badge, Button, Card, Input, Modal, Skeleton, cn } from '@/components/ui';
 import { EmptyState, ErrorState, PageHeader } from '@/components/states';
+import { AddAccountDialog, RecordMoneyDialog } from '@/components/money-forms';
 
 interface Account {
   id: number;
@@ -118,12 +118,6 @@ function AccountCard({ account }: { account: Account }) {
         <Button size="sm" variant="secondary" onClick={() => setStatementOpen(true)}>
           <Download className="w-3.5 h-3.5" /> Statement
         </Button>
-        <Link
-          href="/payments"
-          className="press focus-ring inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-[13px] font-medium text-primary-600 hover:bg-surface-soft"
-        >
-          <Send className="w-3.5 h-3.5" /> Move money
-        </Link>
       </div>
       <StatementDialog account={account} open={statementOpen} onClose={() => setStatementOpen(false)} />
       {open && (
@@ -167,13 +161,36 @@ function AccountCard({ account }: { account: Account }) {
 }
 
 export default function AccountsPage() {
-  const accounts = useApi<Account[]>('/accounts');
+  const [tick, setTick] = useState(0);
+  const accounts = useApi<Account[]>('/accounts', [tick]);
+  const categories = useApi<{ id: number; name: string }[]>('/categories');
+  const [adding, setAdding] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const refresh = () => setTick((t) => t + 1);
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={<Wallet className="w-5 h-5" />} eyebrow="Banking"
+      <PageHeader icon={<Wallet className="w-5 h-5" />} eyebrow="Money"
         title="Accounts"
-        subtitle="Your business bank accounts and their current balances."
+        subtitle="The accounts you track, with what each holds now."
+        actions={
+          <div className="flex gap-2">
+            <Button variant="secondary" onClick={() => setAdding(true)}>
+              <Plus className="w-4 h-4" /> Add account
+            </Button>
+            <Button onClick={() => setRecording(true)} disabled={!(accounts.data ?? []).length}>
+              Record money
+            </Button>
+          </div>
+        }
+      />
+      <AddAccountDialog open={adding} onClose={() => setAdding(false)} onSaved={refresh} />
+      <RecordMoneyDialog
+        open={recording}
+        onClose={() => setRecording(false)}
+        onSaved={refresh}
+        accounts={accounts.data ?? []}
+        categories={categories.data ?? []}
       />
       {accounts.loading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -191,13 +208,18 @@ export default function AccountsPage() {
           <EmptyState
             icon={<Wallet className="w-6 h-6" />}
             title="No accounts yet"
-            description="Your business accounts will appear here once they are opened."
+            description="Add the accounts your business uses, like your current account or cash, with what each holds today."
+            action={
+              <Button onClick={() => setAdding(true)}>
+                <Plus className="w-4 h-4" /> Add your first account
+              </Button>
+            }
           />
         </Card>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {(accounts.data ?? []).map((account, i) => (
-            <div key={account.id} className={`animate-fade-up stagger-${Math.min(i + 1, 6)}`}>
+            <div key={`${account.id}-${tick}`} className={`animate-fade-up stagger-${Math.min(i + 1, 6)}`}>
               <AccountCard account={account} />
             </div>
           ))}

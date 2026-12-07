@@ -3,12 +3,28 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { api, clearSession, loadSession, saveSession, setSignedOutHandler } from './api';
 import type { Me } from './types';
 
+/** The server asks for the 6-digit code it emailed before it signs the user in. */
+export interface CodeChallenge {
+  challenge_id: string;
+  email_hint: string;
+  expires_in: number;
+  resend_in: number;
+  purpose: 'login' | 'signup';
+}
+
+type Tokens = { access_token: string; refresh_token: string };
+type SignInReply = Tokens | (CodeChallenge & { otp_required: true });
+
 interface AuthState {
   ready: boolean;
   signedIn: boolean;
   me: Me | null;
-  signIn: (email: string, password: string) => Promise<void>;
-  signUp: (email: string, password: string, businessName: string) => Promise<void>;
+  /** Checks the password. Returns a challenge when an emailed code is needed. */
+  signIn: (email: string, password: string) => Promise<CodeChallenge | null>;
+  signUp: (email: string, password: string, businessName: string) => Promise<CodeChallenge | null>;
+  /** Finishes signing in with the emailed code. */
+  verifyCode: (challengeId: string, code: string) => Promise<void>;
+  resendCode: (challengeId: string) => Promise<CodeChallenge>;
   signOut: () => Promise<void>;
   /** Permanently deletes the user and their data on the server, then signs out. */
   deleteAccount: (password: string) => Promise<void>;
@@ -48,25 +64,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const signIn = useCallback(async (email: string, password: string) => {
-    const t = await api.post<{ access_token: string; refresh_token: string }>('/auth/login', { email, password });
+  const finish = useCallback(async (t: Tokens) => {
     await saveSession(t.access_token, t.refresh_token);
     const profile = await api.get<Me>('/auth/me');
     setMe(profile);
     setSignedIn(true);
   }, []);
 
-  const signUp = useCallback(async (email: string, password: string, businessName: string) => {
-    const t = await api.post<{ access_token: string; refresh_token: string }>('/auth/register', {
-      email,
-      password,
-      business_name: businessName,
-    });
-    await saveSession(t.access_token, t.refresh_token);
-    const profile = await api.get<Me>('/auth/me');
-    setMe(profile);
-    setSignedIn(true);
-  }, []);
+  const handle = useCallback(
+    async (reply: SignInReply): Promise<CodeChallenge | null> => {
+      if ('otp_required' in reply) return reply;
+      await finish(reply);
+      return null;
+    },
+    [finish],
+  );
+
+  const signIn = useCallback(
+    async (email: string, password: string) => handle(await api.post<SignInReply>('/auth/login', { email, password })),
+    [handle],
+  );
+
+  const signUp = useCallback(
+    async (email: string, password: string, businessName: string) =>
+      handle(await api.post<SignInReply>('/auth/register', { email, password, business_name: businessName })),
+    [handle],
+  );
+
+  const verifyCode = useCallback(
+    async (challengeId: string, code: string) => finish(await api.post<Tokens>('/auth/otp/verify', { challenge_id: challengeId, code })),
+    [finish],
+  );
+
+  const resendCode = useCallback(
+    (challengeId: string) => api.post<CodeChallenge>('/auth/otp/resend', { challenge_id: challengeId }),
+    [],
+  );
 
   const deleteAccount = useCallback(async (password: string) => {
     await api.post('/auth/delete-account', { password });
@@ -87,8 +120,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ ready, signedIn, me, signIn, signUp, signOut, deleteAccount }),
-    [ready, signedIn, me, signIn, signUp, signOut, deleteAccount],
+    () => ({ ready, signedIn, me, signIn, signUp, verifyCode, resendCode, signOut, deleteAccount }),
+    [ready, signedIn, me, signIn, signUp, verifyCode, resendCode, signOut, deleteAccount],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -1,0 +1,59 @@
+# Render Blueprint for the FinMind API and its database.
+# In Render: New > Blueprint > pick this repository. Render creates both
+# services, generates the token secret, and asks for the values marked
+# `sync: false` (they are never stored in Git).
+#
+# The schema is created when the API starts (backend/app/db.py), so there is
+# no migration step.
+
+databases:
+  - name: finmind-db
+    databaseName: finmind
+    user: finmind
+    # Render's free database is deleted after 30 days. Use a paid plan for a
+    # live app that keeps people's records.
+    plan: basic-256mb
+    postgresMajorVersion: "16"
+
+services:
+  - type: web
+    name: finmind-api
+    runtime: python
+    # A free web service sleeps when idle and takes ~1 minute to wake, which
+    # makes the first sign-in time out. Starter stays awake.
+    plan: starter
+    buildCommand: pip install -r backend/requirements-prod.txt
+    startCommand: uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*'
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.11"
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: finmind-db
+          property: connectionString
+      # Signs sign-in tokens and hashes the emailed codes. Generated once by
+      # Render; changing it signs everyone out.
+      - key: JWT_PRIVATE_KEY
+        generateValue: true
+      # Your website's address on Vercel, e.g. https://finmind.vercel.app
+      # (add your own domain too, comma-separated).
+      - key: CORS_ORIGINS
+        sync: false
+      # Sign-in codes are emailed from this Gmail address...
+      - key: SMTP_USER
+        sync: false
+      # ...using a Gmail app password (myaccount.google.com/apppasswords).
+      # Server-side only. Paste it here yourself; never put it in Git.
+      # (Render blocks outgoing email on free web services; Starter allows it.)
+      - key: SMTP_PASSWORD
+        sync: false
+      # Shown on the public /support and /privacy pages.
+      - key: SUPPORT_EMAIL
+        sync: false
+      # Optional: the assistant and document reading use Gemini when set.
+      - key: GEMINI_API_KEY
+        sync: false

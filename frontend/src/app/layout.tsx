@@ -16,7 +16,7 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: 'FinMind — SME Financial Intelligence',
-  description: 'AI-powered SME financial intelligence platform and simulated banking environment.',
+  description: 'Track your business money: record what comes in and goes out, and see where it goes.',
 };
 
 export default function RootLayout({
