@@ -10,18 +10,18 @@ databases:
   - name: finmind-db
     databaseName: finmind
     user: finmind
-    # Render's free database is deleted after 30 days. Use a paid plan for a
-    # live app that keeps people's records.
-    plan: basic-256mb
+    # Free for now (a demo). Render deletes a free database 30 days after it
+    # is created: upgrade it to a paid plan before then to keep the data.
+    plan: free
     postgresMajorVersion: "16"
 
 services:
   - type: web
     name: finmind-api
     runtime: python
-    # A free web service sleeps when idle and takes ~1 minute to wake, which
-    # makes the first sign-in time out. Starter stays awake.
-    plan: starter
+    # Free for now: it sleeps after 15 idle minutes and the next request
+    # takes about a minute to wake it. Starter stays awake.
+    plan: free
     buildCommand: pip install -r backend/requirements-prod.txt
     startCommand: uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*'
     healthCheckPath: /health
@@ -43,13 +43,13 @@ services:
       # (add your own domain too, comma-separated).
       - key: CORS_ORIGINS
         sync: false
-      # Sign-in codes are emailed from this Gmail address...
-      - key: SMTP_USER
+      # Sign-in codes go through Brevo's HTTPS API (free plans block SMTP).
+      # API key from app.brevo.com > SMTP & API > API Keys. Server-side only:
+      # paste it here yourself, never put it in Git.
+      - key: BREVO_API_KEY
         sync: false
-      # ...using a Gmail app password (myaccount.google.com/apppasswords).
-      # Server-side only. Paste it here yourself; never put it in Git.
-      # (Render blocks outgoing email on free web services; Starter allows it.)
-      - key: SMTP_PASSWORD
+      # The sender you confirmed in Brevo, e.g. "FinMind <you@gmail.com>".
+      - key: OTP_EMAIL_FROM
         sync: false
       # Shown on the public /support and /privacy pages.
       - key: SUPPORT_EMAIL

@@ -5,7 +5,7 @@ and must be entered within a few minutes. Only a keyed hash of the code is
 stored, wrong guesses are capped, and resends are rate limited so the feature
 can't be used to flood someone's inbox.
 
-Codes are sent through Resend's HTTPS API or over SMTP (a Gmail account with an
+Codes are sent through Resend's or Brevo's HTTPS API, or over SMTP (a Gmail account with an
 app password). Outside production, with neither set up, the code is written to
 the server log instead so local development works without an email account.
 Production refuses to start without one.
@@ -20,6 +20,7 @@ import ssl
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
+from email.utils import parseaddr
 
 import httpx
 from sqlalchemy.orm import Session
@@ -30,6 +31,7 @@ from ..jwt_utils import JWT_PRIVATE_KEY
 log = logging.getLogger("finmind.otp")
 
 RESEND_URL = "https://api.resend.com/emails"
+BREVO_URL = "https://api.brevo.com/v3/smtp/email"
 
 
 class OtpError(Exception):
@@ -103,6 +105,9 @@ def _send(email: str, code: str, purpose: str) -> None:
     if config.EMAIL_PROVIDER == "smtp":
         _send_smtp(email, subject, text, html)
         return
+    if config.EMAIL_PROVIDER == "brevo":
+        _send_brevo(email, subject, text, html)
+        return
     if config.EMAIL_PROVIDER != "resend":
         if config.APP_ENV == "production":  # config refuses to load this way; belt and braces
             raise OtpError("Sign-in codes can't be sent right now. Try again later.", 503)
@@ -120,6 +125,29 @@ def _send(email: str, code: str, purpose: str) -> None:
         raise OtpError("We couldn't send the code. Try again in a minute.", 503)
     if r.status_code >= 300:
         log.error("Resend rejected the email: HTTP %s", r.status_code)
+        raise OtpError("We couldn't send the code. Try again in a minute.", 503)
+
+
+def _send_brevo(email: str, subject: str, text: str, html: str) -> None:
+    name, address = parseaddr(config.OTP_EMAIL_FROM)
+    try:
+        r = httpx.post(
+            BREVO_URL,
+            headers={"api-key": config.BREVO_API_KEY, "accept": "application/json"},
+            json={
+                "sender": {"name": name or "FinMind", "email": address},
+                "to": [{"email": email}],
+                "subject": subject,
+                "textContent": text,
+                "htmlContent": html,
+            },
+            timeout=10,
+        )
+    except httpx.HTTPError as e:
+        log.error("Brevo request failed: %s", type(e).__name__)
+        raise OtpError("We couldn't send the code. Try again in a minute.", 503)
+    if r.status_code >= 300:
+        log.error("Brevo rejected the email: HTTP %s", r.status_code)
         raise OtpError("We couldn't send the code. Try again in a minute.", 503)
 
 

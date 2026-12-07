@@ -213,3 +213,33 @@ def test_gmail_failure_is_a_clean_error(monkeypatch):
     with pytest.raises(otp_service.OtpError) as e:
         otp_service._send("someone@example.com", "123456", "login")
     assert e.value.status == 503
+
+
+def test_brevo_sends_the_code(monkeypatch):
+    """Brevo's HTTPS API works where SMTP is blocked (Render's free plan)."""
+    calls = []
+
+    class Reply:
+        status_code = 201
+
+    def fake_post(url, headers=None, json=None, timeout=None):
+        calls.append((url, headers, json))
+        return Reply()
+
+    monkeypatch.setattr(config, "EMAIL_PROVIDER", "brevo")
+    monkeypatch.setattr(config, "BREVO_API_KEY", "test-brevo-key")
+    monkeypatch.setattr(config, "OTP_EMAIL_FROM", "FinMind <sender@gmail.com>")
+    monkeypatch.setattr(otp_service.httpx, "post", fake_post)
+    otp_service._send("someone@example.com", "654321", "signup")
+    url, headers, body = calls[0]
+    assert url == otp_service.BREVO_URL and headers["api-key"] == "test-brevo-key"
+    assert body["sender"] == {"name": "FinMind", "email": "sender@gmail.com"}
+    assert body["to"] == [{"email": "someone@example.com"}] and "654321" in body["subject"]
+
+    class Rejected:
+        status_code = 401
+
+    monkeypatch.setattr(otp_service.httpx, "post", lambda *a, **k: Rejected())
+    with pytest.raises(otp_service.OtpError) as e:
+        otp_service._send("someone@example.com", "654321", "signup")
+    assert e.value.status == 503

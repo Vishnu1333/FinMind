@@ -102,8 +102,9 @@ DEMO_DATA = _flag("DEMO_DATA", "false")
 # ---------------------------------------------------------------------------
 # Sign-in codes: after the password is right, a 6-digit code is emailed and
 # must be entered to finish signing in (and to verify a new sign-up's email).
-# Codes are sent through Resend or a Gmail account (app password); either
-# secret stays on the server.
+# Codes are sent through Resend, Brevo or a Gmail account (app password);
+# every secret stays on the server. Render's free plan blocks SMTP, so there
+# use Brevo or Resend (both are HTTPS APIs).
 # ---------------------------------------------------------------------------
 APP_ENV = os.getenv("APP_ENV", "development").strip().lower()
 LOGIN_OTP = APP_ENV == "production" or _flag("LOGIN_OTP", "true")
@@ -113,6 +114,9 @@ OTP_RESEND_SECONDS = int(os.getenv("OTP_RESEND_SECONDS", "60"))
 OTP_MAX_SENDS = int(os.getenv("OTP_MAX_SENDS", "5"))
 OTP_MAX_PER_HOUR = int(os.getenv("OTP_MAX_PER_HOUR", "10"))
 RESEND_API_KEY = os.getenv("RESEND_API_KEY", "").strip()
+# Brevo: an API key from app.brevo.com (SMTP & API > API Keys). The sender in
+# OTP_EMAIL_FROM must be a sender you confirmed in Brevo; a Gmail address works.
+BREVO_API_KEY = os.getenv("BREVO_API_KEY", "").strip()
 # Gmail: the address and a 16-character app password from
 # myaccount.google.com/apppasswords (needs 2-Step Verification on).
 SMTP_HOST = os.getenv("SMTP_HOST", "smtp.gmail.com").strip()
@@ -122,7 +126,12 @@ SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "").replace(" ", "").strip()
 # Resend: e.g. "FinMind <codes@yourdomain.com>" on a verified domain.
 # Gmail: defaults to "FinMind <SMTP_USER>" (Gmail sends as that address).
 OTP_EMAIL_FROM = os.getenv("OTP_EMAIL_FROM", "").strip() or (f"FinMind <{SMTP_USER}>" if SMTP_USER else "")
-EMAIL_PROVIDER = "resend" if RESEND_API_KEY else ("smtp" if SMTP_USER and SMTP_PASSWORD else "")
+EMAIL_PROVIDER = (
+    "resend" if RESEND_API_KEY
+    else "brevo" if BREVO_API_KEY
+    else "smtp" if SMTP_USER and SMTP_PASSWORD
+    else ""
+)
 
 # App Store review: Apple's reviewers can't read your inbox, so one named,
 # already-confirmed account may sign in with a fixed code you give them in
@@ -134,6 +143,6 @@ if REVIEW_EMAIL and not (len(REVIEW_CODE) == 6 and REVIEW_CODE.isdigit()):
 
 if APP_ENV == "production" and not (EMAIL_PROVIDER and OTP_EMAIL_FROM):
     raise RuntimeError(
-        "APP_ENV=production needs a way to email sign-in codes: SMTP_USER and SMTP_PASSWORD "
-        "(Gmail app password), or RESEND_API_KEY and OTP_EMAIL_FROM."
+        "APP_ENV=production needs a way to email sign-in codes: BREVO_API_KEY or RESEND_API_KEY "
+        "with OTP_EMAIL_FROM, or SMTP_USER and SMTP_PASSWORD (Gmail app password)."
     )
