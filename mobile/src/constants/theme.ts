@@ -27,6 +27,14 @@ export const Colors = {
     warningSoft: '#fff3e0',
     heroFrom: '#ffffff',
     heroTo: '#dcebfd',
+    // Liquid glass: the soft colour fields behind the glass, and the fallback
+    // glass fill where the system material is not available.
+    glassFill: 'rgba(255,255,255,0.62)',
+    glassEdge: 'rgba(255,255,255,0.9)',
+    glassLine: 'rgba(0,0,0,0.06)',
+    blobA: '#bcd8ff',
+    blobB: '#e2d6ff',
+    blobC: '#c4f0ff',
   },
   dark: {
     canvas: '#000000',
@@ -48,6 +56,12 @@ export const Colors = {
     warningSoft: '#2b1d05',
     heroFrom: '#0c0c0e',
     heroTo: '#071a33',
+    glassFill: 'rgba(28,28,32,0.58)',
+    glassEdge: 'rgba(255,255,255,0.14)',
+    glassLine: 'rgba(255,255,255,0.08)',
+    blobA: '#0b3a80',
+    blobB: '#2a1766',
+    blobC: '#05445e',
   },
 } as const;
 

@@ -2,7 +2,9 @@ import { useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Ambient, Glass } from '@/components/glass';
 import { Icon } from '@/components/icon';
+import { Orb, PressScale, Rise, TypingDots } from '@/components/motion';
 import { Banner, T } from '@/components/ui';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -64,18 +66,19 @@ export default function Assistant() {
   };
 
   return (
-    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: c.canvas }}>
+    <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1 }}>
+      <Ambient />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }} keyboardVerticalOffset={Platform.OS === 'ios' ? 80 : 0}>
-        <View style={styles.column}>
+        <View style={[styles.column, { flexShrink: 0 }]}>
           <View style={styles.header}>
-            <View style={{ flex: 1 }}>
+            <View>
               <T variant="largeTitle">Assistant</T>
               <T variant="callout" tone="secondary">
                 Ask about your accounts and spending
               </T>
             </View>
           </View>
-          <View style={[styles.privacy, { backgroundColor: c.surface, borderColor: c.line }]}>
+          <Glass radius={Radius.lg} style={styles.privacy}>
             <Icon name="lock" size={16} color={privacy ? c.primary : c.textSecondary} />
             <View style={{ flex: 1 }}>
               <T variant="callout" style={{ fontWeight: '500' }}>
@@ -86,8 +89,8 @@ export default function Assistant() {
               </T>
             </View>
             <Switch accessibilityLabel="Private mode" value={privacy} onValueChange={setPrivacy} trackColor={{ true: c.primary, false: c.dark ? '#39393d' : '#e9e9ea' }} thumbColor="#fff" />
-          </View>
-          <View style={[styles.privacy, { backgroundColor: c.surface, borderColor: c.line, marginTop: Spacing.two, opacity: privacy ? 0.5 : 1 }]}>
+          </Glass>
+          <Glass radius={Radius.lg} style={[styles.privacy, { marginTop: Spacing.two, opacity: privacy ? 0.5 : 1 }]}>
             <Icon name="globe" size={16} color={webSearch && !privacy ? c.primary : c.textSecondary} />
             <View style={{ flex: 1 }}>
               <T variant="callout" style={{ fontWeight: '500' }}>
@@ -98,7 +101,7 @@ export default function Assistant() {
               </T>
             </View>
             <Switch accessibilityLabel="Web search" value={webSearch && !privacy} disabled={privacy} onValueChange={setWebSearch} trackColor={{ true: c.primary, false: c.dark ? '#39393d' : '#e9e9ea' }} thumbColor="#fff" />
-          </View>
+          </Glass>
         </View>
 
         <ScrollView
@@ -108,41 +111,65 @@ export default function Assistant() {
           onContentSizeChange={() => scroller.current?.scrollToEnd({ animated: true })}
           keyboardShouldPersistTaps="handled">
           {messages.length === 0 ? (
-            <View style={{ gap: Spacing.three, paddingTop: Spacing.six }}>
-              <View style={[styles.orb, { backgroundColor: c.primarySoft }]}>
-                <Icon name="assistant" size={28} color={c.primary} />
-              </View>
-              <T variant="headline" style={{ textAlign: 'center' }}>
-                How can I help?
-              </T>
+            <View style={{ gap: Spacing.three, paddingTop: Spacing.four }}>
+              <Rise>
+                <Orb size={84} />
+              </Rise>
+              <Rise index={1}>
+                <T variant="title" style={{ textAlign: 'center' }}>
+                  How can I help?
+                </T>
+                <T variant="footnote" tone="secondary" style={{ textAlign: 'center', marginTop: 4 }}>
+                  Answers say where they came from.
+                </T>
+              </Rise>
               <View style={{ gap: Spacing.two, marginTop: Spacing.two }}>
-                {SUGGESTIONS.map((s) => (
-                  <Pressable key={s} accessibilityRole="button" onPress={() => ask(s)} style={({ pressed }) => [styles.suggestion, { backgroundColor: c.surface, borderColor: c.line, opacity: pressed ? 0.6 : 1 }]}>
-                    <T variant="callout">{s}</T>
-                  </Pressable>
+                {SUGGESTIONS.map((s, i) => (
+                  <Rise key={s} index={i + 2}>
+                    <PressScale accessibilityRole="button" onPress={() => ask(s)} scaleTo={0.97}>
+                      <Glass radius={Radius.lg} style={styles.suggestion}>
+                        <Icon name="assistant" size={14} color={c.primary} />
+                        <T variant="callout" style={{ flex: 1 }}>
+                          {s}
+                        </T>
+                        <Icon name="chevron" size={12} color={c.textTertiary} />
+                      </Glass>
+                    </PressScale>
+                  </Rise>
                 ))}
               </View>
             </View>
           ) : (
             messages.map((m) => (
-              <View key={m.id} style={{ alignItems: m.role === 'user' ? 'flex-end' : 'flex-start', gap: 4 }}>
-                <View style={[styles.bubble, m.role === 'user' ? { backgroundColor: c.primary } : { backgroundColor: c.surface, borderColor: c.line, borderWidth: StyleSheet.hairlineWidth }]}>
-                  <T tone={m.role === 'user' ? 'onPrimary' : 'primary'}>{m.text}</T>
-                </View>
+              <Rise key={m.id} style={{ alignItems: m.role === 'user' ? 'flex-end' : 'flex-start', gap: 4 }}>
+                {m.role === 'user' ? (
+                  <Glass radius={20} tint={c.primary} style={styles.bubble}>
+                    <T style={{ color: '#ffffff' }}>{m.text}</T>
+                  </Glass>
+                ) : (
+                  <Glass radius={20} style={styles.bubble}>
+                    <T>{m.text}</T>
+                  </Glass>
+                )}
                 {m.provenance ? <Sources p={m.provenance} /> : null}
-              </View>
+              </Rise>
             ))
           )}
           {busy ? (
-            <T variant="footnote" tone="secondary">
-              {privacy ? 'Working locally…' : 'Checking your data…'}
-            </T>
+            <Rise style={{ alignItems: 'flex-start', gap: 4 }}>
+              <Glass radius={20}>
+                <TypingDots />
+              </Glass>
+              <T variant="caption" tone="tertiary" style={{ paddingHorizontal: 4 }}>
+                {privacy ? 'Working locally…' : 'Checking your data…'}
+              </T>
+            </Rise>
           ) : null}
           {error ? <Banner text={error} /> : null}
         </ScrollView>
 
-        <View style={[styles.composerWrap, { borderTopColor: c.line, backgroundColor: c.canvas }]}>
-          <View style={[styles.composer, { backgroundColor: c.surface, borderColor: c.line }]}>
+        <View style={styles.composerWrap}>
+          <Glass radius={26} style={styles.composer}>
             <TextInput
               accessibilityLabel="Message FinMind AI"
               value={input}
@@ -156,15 +183,18 @@ export default function Assistant() {
               submitBehavior="submit"
               returnKeyType="send"
             />
-            <Pressable
+            <PressScale
               accessibilityRole="button"
               accessibilityLabel="Send"
               disabled={!input.trim() || busy}
               onPress={() => ask(input)}
-              style={[styles.send, { backgroundColor: c.primary, opacity: !input.trim() || busy ? 0.4 : 1 }]}>
-              <Icon name="send" size={16} color={c.onPrimary} />
-            </Pressable>
-          </View>
+              scaleTo={0.85}
+              style={{ opacity: !input.trim() || busy ? 0.4 : 1 }}>
+              <Glass radius={19} tint={c.primary} style={styles.send}>
+                <Icon name="send" size={16} color="#ffffff" />
+              </Glass>
+            </PressScale>
+          </Glass>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -174,17 +204,14 @@ export default function Assistant() {
 const styles = StyleSheet.create({
   column: { width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center', paddingHorizontal: Spacing.five },
   header: { paddingTop: Spacing.four, paddingBottom: Spacing.three },
-  privacy: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, borderRadius: Radius.md, borderWidth: StyleSheet.hairlineWidth, padding: Spacing.three },
-  orb: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
-  suggestion: { borderRadius: Radius.md, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: Spacing.four, paddingVertical: 13 },
-  bubble: { maxWidth: '86%', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10 },
-  composerWrap: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: Spacing.four, paddingVertical: Spacing.two },
+  privacy: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingHorizontal: Spacing.four, paddingVertical: Spacing.three },
+  suggestion: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingHorizontal: Spacing.four, paddingVertical: 14 },
+  bubble: { maxWidth: '86%', paddingHorizontal: 15, paddingVertical: 10 },
+  composerWrap: { paddingHorizontal: Spacing.four, paddingVertical: Spacing.two },
   composer: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     gap: Spacing.two,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 22,
     paddingLeft: Spacing.four,
     paddingRight: 5,
     paddingVertical: 5,
@@ -193,7 +220,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   input: { flex: 1, fontSize: 16, maxHeight: 120, paddingVertical: 8 },
-  send: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  send: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },
 });
 
 function Sources({ p }: { p: Provenance }) {

@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Ambient, Glass } from '@/components/glass';
 import { Icon, type IconName } from '@/components/icon';
-import { Banner, Button, Field, T } from '@/components/ui';
+import { Particles, Rise } from '@/components/motion';
+import { Banner, Button, Card, Field, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { API_URL, ApiError, errorText } from '@/lib/api';
@@ -40,21 +42,26 @@ export default function Login() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: c.canvas }}>
+    <SafeAreaView style={{ flex: 1 }}>
+      <Ambient />
+      <Particles />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <View style={styles.column}>
-            <View style={[styles.logo, { backgroundColor: c.primary }]}>
-              <Icon name="bank" size={30} color={c.onPrimary} />
-            </View>
-            <View style={{ gap: 6 }}>
+            <Rise>
+              <Glass radius={20} tint={c.primary} style={styles.logo}>
+                <Icon name="bank" size={30} color="#ffffff" />
+              </Glass>
+            </Rise>
+            <Rise index={1} style={{ gap: 6 }}>
               <T variant="largeTitle">FinMind</T>
               <T variant="body" tone="secondary">
                 Business banking, made intelligent.
               </T>
-            </View>
+            </Rise>
 
-            <View style={{ gap: Spacing.four }}>
+            <Rise index={2}>
+            <Card style={{ gap: Spacing.four }}>
               <Field
                 label="Email"
                 value={email}
@@ -79,22 +86,27 @@ export default function Login() {
               />
               {error ? <Banner text={error} /> : null}
               <Button title="Sign in" onPress={submit} loading={busy} />
-            </View>
+            </Card>
+            </Rise>
 
-            <View style={{ gap: Spacing.three, marginTop: Spacing.four }}>
-              {FEATURES.map((f) => (
-                <View key={f.text} style={styles.feature}>
-                  <Icon name={f.icon} size={17} color={c.primary} />
+            <View style={{ gap: Spacing.three, marginTop: Spacing.two }}>
+              {FEATURES.map((f, i) => (
+                <Rise key={f.text} index={i + 3} style={styles.feature}>
+                  <Glass radius={14} style={styles.featureIcon}>
+                    <Icon name={f.icon} size={15} color={c.primary} />
+                  </Glass>
                   <T variant="callout" tone="secondary">
                     {f.text}
                   </T>
-                </View>
+                </Rise>
               ))}
             </View>
 
-            <T variant="caption" tone="tertiary" style={{ marginTop: Spacing.six }}>
-              New to FinMind? Create your business account on the FinMind website, then sign in here. Server: {API_URL}
-            </T>
+            <Rise index={7}>
+              <T variant="caption" tone="tertiary">
+                New to FinMind? Create your business account on the FinMind website, then sign in here. Server: {API_URL}
+              </T>
+            </Rise>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -105,6 +117,7 @@ export default function Login() {
 const styles = StyleSheet.create({
   scroll: { flexGrow: 1, justifyContent: 'center', padding: Spacing.six },
   column: { width: '100%', maxWidth: 420, alignSelf: 'center', gap: Spacing.six },
-  logo: { width: 60, height: 60, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  logo: { width: 64, height: 64, alignItems: 'center', justifyContent: 'center' },
+  featureIcon: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
   feature: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
 });

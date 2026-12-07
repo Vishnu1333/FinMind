@@ -1,5 +1,5 @@
-/** FinMind building blocks: plain surfaces, system font, one blue accent. */
-import { useState, type ReactNode } from 'react';
+/** FinMind building blocks: liquid glass surfaces, system font, one blue accent, gentle motion. */
+import { Children, useEffect, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -18,12 +18,15 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
+import { Ambient, Glass } from './glass';
 import { Icon, type IconName } from './icon';
+import { PressScale, Rise, Shimmer } from './motion';
 
 // ---------------------------------------------------------------- text
 
@@ -110,7 +113,8 @@ export function Screen({
   ) : null;
 
   return (
-    <SafeAreaView edges={edges} style={{ flex: 1, backgroundColor: c.canvas }}>
+    <SafeAreaView edges={edges} style={{ flex: 1 }}>
+      <Ambient />
       {scroll ? (
         <ScrollView
           contentContainerStyle={styles.scroll}
@@ -129,8 +133,12 @@ export function Screen({
             ) : undefined
           }>
           <View style={styles.column}>
-            {header}
-            {children}
+            {header ? <Rise>{header}</Rise> : null}
+            {Children.toArray(children).map((child, i) => (
+              <Rise key={(child as { key?: string }).key ?? i} index={i + 1} style={{ gap: Spacing.five }}>
+                {child}
+              </Rise>
+            ))}
           </View>
         </ScrollView>
       ) : (
@@ -144,17 +152,10 @@ export function Screen({
 }
 
 export function Card({ children, style, padded = true }: { children: ReactNode; style?: StyleProp<ViewStyle>; padded?: boolean }) {
-  const c = useTheme();
   return (
-    <View
-      style={[
-        styles.card,
-        { backgroundColor: c.surface, borderColor: c.line, shadowOpacity: c.dark ? 0 : 0.05 },
-        padded && { padding: Spacing.five },
-        style,
-      ]}>
+    <Glass radius={Radius.lg + 4} style={[padded && { padding: Spacing.five }, style]}>
       {children}
-    </View>
+    </Glass>
   );
 }
 
@@ -194,30 +195,36 @@ export function Button({
   style?: StyleProp<ViewStyle>;
 }) {
   const c = useTheme();
-  const bg = { primary: c.primary, secondary: c.primarySoft, plain: 'transparent', danger: c.negativeSoft }[variant];
-  const fg = { primary: c.onPrimary, secondary: c.primary, plain: c.primary, danger: c.negative }[variant];
+  const fg = { primary: '#ffffff', secondary: c.primary, plain: c.primary, danger: c.negative }[variant];
   const off = disabled || loading;
+  const radius = Radius.pill;
+  const content = loading ? (
+    <ActivityIndicator color={fg} />
+  ) : (
+    <>
+      {icon ? <Icon name={icon} size={small ? 14 : 17} color={fg} /> : null}
+      <Text style={[styles.buttonText, small && { fontSize: 14 }, { color: fg }]}>{title}</Text>
+    </>
+  );
+  const inner = [styles.button, small && styles.buttonSmall];
   return (
-    <Pressable
+    <PressScale
       accessibilityRole="button"
       accessibilityState={{ disabled: !!off, busy: !!loading }}
       disabled={off}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.button,
-        small && styles.buttonSmall,
-        { backgroundColor: bg, opacity: off ? 0.45 : pressed ? 0.75 : 1 },
-        style,
-      ]}>
-      {loading ? (
-        <ActivityIndicator color={fg} />
+      scaleTo={small ? 0.93 : 0.97}
+      style={[{ opacity: off ? 0.45 : 1, borderRadius: radius }, style]}>
+      {variant === 'plain' ? (
+        <View style={inner}>{content}</View>
+      ) : variant === 'danger' ? (
+        <View style={[inner, { backgroundColor: c.negativeSoft, borderRadius: radius }]}>{content}</View>
       ) : (
-        <>
-          {icon ? <Icon name={icon} size={small ? 14 : 17} color={fg} /> : null}
-          <Text style={[styles.buttonText, small && { fontSize: 14 }, { color: fg }]}>{title}</Text>
-        </>
+        <Glass radius={radius} tint={variant === 'primary' ? c.primary : undefined} style={inner}>
+          {content}
+        </Glass>
       )}
-    </Pressable>
+    </PressScale>
   );
 }
 
@@ -236,13 +243,11 @@ export function Field({
       <T variant="footnote" tone="secondary" style={{ fontWeight: '500' }}>
         {label}
       </T>
-      <View
+      <Glass
+        radius={Radius.md}
         style={[
           styles.input,
-          {
-            backgroundColor: c.surface,
-            borderColor: error ? c.negative : focused ? c.primary : c.line,
-          },
+          { borderColor: error ? c.negative : focused ? c.primary : 'transparent' },
         ]}>
         {prefix ? <T tone="secondary">{prefix}</T> : null}
         <TextInput
@@ -259,7 +264,7 @@ export function Field({
           }}
           style={[styles.inputText, { color: c.text }]}
         />
-      </View>
+      </Glass>
       {error ? (
         <T variant="footnote" tone="negative">
           {error}
@@ -299,7 +304,8 @@ export function Picker<V extends string | number>({
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${current?.label ?? placeholder}`}
         onPress={() => setOpen(true)}
-        style={({ pressed }) => [styles.input, { backgroundColor: c.surface, borderColor: c.line, opacity: pressed ? 0.7 : 1 }]}>
+        style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+        <Glass radius={Radius.md} style={[styles.input, { borderColor: 'transparent' }]}>
         <View style={{ flex: 1 }}>
           <T tone={current ? 'primary' : 'tertiary'} numberOfLines={1}>
             {current?.label ?? placeholder}
@@ -311,6 +317,7 @@ export function Picker<V extends string | number>({
           ) : null}
         </View>
         <Icon name="down" size={14} color={c.textSecondary} />
+        </Glass>
       </Pressable>
       <Sheet visible={open} title={label} onClose={() => setOpen(false)}>
         <Card padded={false}>
@@ -361,22 +368,33 @@ export function Segmented<V extends string>({
   onChange: (v: V) => void;
 }) {
   const c = useTheme();
+  const [width, setWidth] = useState(0);
+  const index = Math.max(0, options.findIndex((o) => o.value === value));
+  const seg = width / options.length;
+  const x = useSharedValue(0);
+  useEffect(() => {
+    x.set(withSpring(index * seg, { damping: 20, stiffness: 260 }));
+  }, [index, seg, x]);
+  const slide = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
   return (
-    <View accessibilityRole="tablist" style={[styles.segmented, { backgroundColor: c.dark ? '#1c1c1e' : '#e8e8ed' }]}>
-      {options.map((o) => {
-        const on = o.value === value;
-        return (
-          <Pressable
-            key={o.value}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: on }}
-            onPress={() => onChange(o.value)}
-            style={[styles.segment, on && { backgroundColor: c.dark ? '#3a3a3c' : '#ffffff', shadowOpacity: c.dark ? 0 : 0.08 }]}>
-            <Text style={{ fontSize: 14, fontWeight: on ? '600' : '500', color: c.text }}>{o.label}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
+    <Glass radius={Radius.pill} style={styles.segmented}>
+      <View accessibilityRole="tablist" style={{ flexDirection: 'row' }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+        {width > 0 ? (
+          <Animated.View
+            pointerEvents="none"
+            style={[styles.segmentPill, { width: seg, backgroundColor: c.dark ? 'rgba(255,255,255,0.16)' : '#ffffff' }, slide]}
+          />
+        ) : null}
+        {options.map((o) => {
+          const on = o.value === value;
+          return (
+            <Pressable key={o.value} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(o.value)} style={styles.segment}>
+              <Text style={{ fontSize: 14, fontWeight: on ? '600' : '500', color: on ? c.text : c.textSecondary }}>{o.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </Glass>
   );
 }
 
@@ -455,12 +473,18 @@ export function Progress({ value, tone = 'accent', marker }: { value: number; to
   const c = useTheme();
   const color = { accent: c.primary, positive: c.positive, negative: c.negative, warning: c.warning }[tone];
   const pct = Math.max(0, Math.min(1, value)) * 100;
+  const reduce = useReducedMotion();
+  const fill = useSharedValue(reduce ? pct : 0);
+  useEffect(() => {
+    fill.set(reduce ? pct : withTiming(pct, { duration: 900, easing: Easing.out(Easing.cubic) }));
+  }, [pct, reduce, fill]);
+  const grow = useAnimatedStyle(() => ({ width: `${fill.value}%` }));
   return (
     <View
       accessibilityRole="progressbar"
       accessibilityValue={{ min: 0, max: 100, now: Math.round(pct) }}
       style={[styles.track, { backgroundColor: c.dark ? '#1c1c1e' : '#ececf0' }]}>
-      <View style={{ width: `${pct}%`, backgroundColor: color, height: '100%', borderRadius: 4 }} />
+      <Animated.View style={[{ backgroundColor: color, height: '100%', borderRadius: 4 }, grow]} />
       {marker !== undefined ? (
         <View style={[styles.marker, { left: `${Math.min(1, marker) * 100}%`, backgroundColor: c.textSecondary }]} />
       ) : null}
@@ -484,11 +508,19 @@ export function Banner({ text, tone = 'negative', icon = 'warning' }: { text: st
   );
 }
 
-export function Loading() {
-  const c = useTheme();
+/** Shimmering placeholder rows while something loads. */
+export function Loading({ rows = 3 }: { rows?: number }) {
   return (
-    <View style={{ paddingVertical: 48, alignItems: 'center' }}>
-      <ActivityIndicator color={c.primary} />
+    <View accessibilityLabel="Loading" style={{ padding: Spacing.five, gap: Spacing.four }}>
+      {Array.from({ length: rows }, (_, i) => (
+        <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.three }}>
+          <Shimmer width={36} height={36} radius={18} />
+          <View style={{ flex: 1, gap: 6 }}>
+            <Shimmer height={12} width={`${70 - i * 12}%`} />
+            <Shimmer height={10} width={`${40 + i * 8}%`} />
+          </View>
+        </View>
+      ))}
     </View>
   );
 }
@@ -600,29 +632,19 @@ const styles = StyleSheet.create({
   scroll: { paddingHorizontal: Spacing.five, paddingBottom: 120 },
   column: { width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center', gap: Spacing.five },
   header: { flexDirection: 'row', alignItems: 'flex-end', paddingTop: Spacing.four, gap: Spacing.three },
-  card: {
-    borderRadius: Radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    shadowColor: '#000',
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    overflow: 'hidden',
-  },
   sectionTitle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: -Spacing.two },
   button: {
     minHeight: 50,
-    borderRadius: Radius.md,
     paddingHorizontal: Spacing.five,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.two,
   },
-  buttonSmall: { minHeight: 36, paddingHorizontal: Spacing.four, borderRadius: Radius.pill },
+  buttonSmall: { minHeight: 36, paddingHorizontal: Spacing.four },
   buttonText: { fontSize: 16, fontWeight: '600' },
   input: {
     minHeight: 50,
-    borderRadius: Radius.md,
     borderWidth: 1,
     paddingHorizontal: Spacing.four,
     flexDirection: 'row',
@@ -632,16 +654,18 @@ const styles = StyleSheet.create({
   inputText: { flex: 1, fontSize: 16, paddingVertical: 12 },
   groupHeader: { paddingHorizontal: Spacing.five, paddingTop: Spacing.four, paddingBottom: Spacing.one },
   option: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Spacing.five, paddingVertical: 14, gap: Spacing.three },
-  segmented: { flexDirection: 'row', borderRadius: 10, padding: 2 },
-  segment: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 8,
-    borderRadius: 8,
+  segmented: { padding: 3 },
+  segment: { flex: 1, alignItems: 'center', paddingVertical: 9 },
+  segmentPill: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: Radius.pill,
     shadowColor: '#000',
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0,
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingHorizontal: Spacing.five, paddingVertical: 13 },
   bubble: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },

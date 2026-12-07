@@ -1,27 +1,22 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 
+import { Glass } from '@/components/glass';
 import { GradientFill } from '@/components/gradient-fill';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-/** White-to-light-blue panel (black-to-navy in dark mode), like the website's hero. */
+/** The headline panel: liquid glass with a faint blue glow, like the website's hero. */
 export function Hero({ children }: { children: ReactNode }) {
   const c = useTheme();
   return (
-    <View style={[styles.hero, { borderColor: c.line }]}>
-      <GradientFill id="hero" stops={[[0, c.heroFrom], [1, c.heroTo]]} />
+    <Glass radius={Radius.lg + 10} style={styles.hero}>
+      <GradientFill id="hero" stops={[[0, c.primary, 0], [1, c.primary, c.dark ? 0.18 : 0.1]]} />
       {children}
-    </View>
+    </Glass>
   );
 }
 
 const styles = StyleSheet.create({
-  hero: {
-    borderRadius: Radius.lg + 4,
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
-    padding: Spacing.six,
-    gap: Spacing.four,
-  },
+  hero: { padding: Spacing.six, gap: Spacing.four },
 });

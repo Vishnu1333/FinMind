@@ -1,39 +1,35 @@
-import { Tabs } from 'expo-router/js-tabs';
-import { Platform } from 'react-native';
+import { NativeTabs } from 'expo-router/native-tabs';
 
-import { Icon, type IconName } from '@/components/icon';
 import { useTheme } from '@/hooks/use-theme';
 
-const TABS: { name: string; title: string; icon: IconName }[] = [
-  { name: 'index', title: 'Home', icon: 'home' },
-  { name: 'payments', title: 'Payments', icon: 'pay' },
-  { name: 'budgets', title: 'Budgets', icon: 'budgets' },
-  { name: 'assistant', title: 'Assistant', icon: 'assistant' },
-  { name: 'more', title: 'More', icon: 'more' },
-];
-
+/**
+ * The system tab bar: on iOS 26 and later it is Apple's liquid glass bar, which
+ * shrinks while scrolling down; on Android it is the Material bar.
+ */
 export default function TabLayout() {
   const c = useTheme();
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: c.primary,
-        tabBarInactiveTintColor: c.textTertiary,
-        tabBarStyle: {
-          backgroundColor: c.dark ? 'rgba(10,10,12,0.94)' : 'rgba(255,255,255,0.94)',
-          borderTopColor: c.line,
-          ...(Platform.OS === 'web' ? { height: 60, paddingBottom: 6 } : {}),
-        },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '500' },
-      }}>
-      {TABS.map((t) => (
-        <Tabs.Screen
-          key={t.name}
-          name={t.name}
-          options={{ title: t.title, tabBarIcon: ({ color }) => <Icon name={t.icon} size={22} color={color} /> }}
-        />
-      ))}
-    </Tabs>
+    <NativeTabs tintColor={c.primary} minimizeBehavior="onScrollDown" labelStyle={{ fontSize: 11, fontWeight: '500' }}>
+      <NativeTabs.Trigger name="index">
+        <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} md="home" />
+        <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="payments">
+        <NativeTabs.Trigger.Icon sf="arrow.left.arrow.right" md="swap_horiz" />
+        <NativeTabs.Trigger.Label>Payments</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="budgets">
+        <NativeTabs.Trigger.Icon sf={{ default: 'chart.pie', selected: 'chart.pie.fill' }} md="pie_chart" />
+        <NativeTabs.Trigger.Label>Budgets</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="assistant">
+        <NativeTabs.Trigger.Icon sf="sparkles" md="auto_awesome" />
+        <NativeTabs.Trigger.Label>Assistant</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="more">
+        <NativeTabs.Trigger.Icon sf={{ default: 'ellipsis.circle', selected: 'ellipsis.circle.fill' }} md="more_horiz" />
+        <NativeTabs.Trigger.Label>More</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+    </NativeTabs>
   );
 }
