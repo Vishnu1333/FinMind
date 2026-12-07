@@ -88,3 +88,12 @@ AUDIO_MAX_BYTES = int(os.getenv("AUDIO_MAX_BYTES", str(6 * 1024 * 1024)))
 AUDIO_MAX_SECONDS = int(os.getenv("AUDIO_MAX_SECONDS", "90"))
 # Per-user requests per minute for audio / image / live-token endpoints.
 MULTIMODAL_RATE_PER_MINUTE = int(os.getenv("MULTIMODAL_RATE_PER_MINUTE", "12"))
+
+
+# ---------------------------------------------------------------------------
+# Demo data. When true, every new sign-up gets two starter accounts with
+# opening balances, two virtual cards and ~6 months of generated history (the
+# original simulated-bank demo). Off by default: a real user starts with no
+# accounts and adds their own.
+# ---------------------------------------------------------------------------
+DEMO_DATA = _flag("DEMO_DATA", "false")

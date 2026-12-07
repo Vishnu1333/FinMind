@@ -14,6 +14,15 @@ REFRESH_TOKEN_EXPIRE_DAYS = int(os.getenv('REFRESH_TOKEN_EXPIRE_DAYS', '7'))
 
 ALGORITHM = 'HS256'
 
+# A public server must never sign tokens with the development default.
+if os.getenv('APP_ENV', '').strip().lower() == 'production' and (
+    JWT_PRIVATE_KEY in ('', 'secret') or len(JWT_PRIVATE_KEY) < 32
+):
+    raise RuntimeError(
+        'APP_ENV=production needs JWT_PRIVATE_KEY (and the same JWT_PUBLIC_KEY) set to a random '
+        'secret of at least 32 characters.'
+    )
+
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
     """Create a JWT access token.

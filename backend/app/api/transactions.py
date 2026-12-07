@@ -104,3 +104,54 @@ def get_transaction(
     if not transaction:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Transaction not found")
     return _to_response(transaction)
+
+
+# ---------------------------------------------------------------------------
+# Money in and out that the user records themselves
+# ---------------------------------------------------------------------------
+from pydantic import Field
+
+from ..services import ledger_service
+
+
+class TransactionCreate(BaseModel):
+    account_id: int
+    amount: float = Field(..., gt=0)
+    type: str = Field(..., pattern="^(credit|debit)$")
+    category_id: Optional[int] = None
+    description: Optional[str] = Field(None, max_length=120)
+    timestamp: Optional[datetime] = None
+
+
+@router.post("/transactions", response_model=TransactionResponse, status_code=status.HTTP_201_CREATED)
+def create_transaction(
+    body: TransactionCreate,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(database.get_db),
+):
+    try:
+        tx = ledger_service.add_transaction(
+            db,
+            current_user.business_id,
+            body.account_id,
+            body.amount,
+            body.type,
+            body.category_id,
+            body.description,
+            body.timestamp,
+        )
+    except ledger_service.LedgerError as e:
+        raise HTTPException(status_code=e.status, detail=e.message)
+    return _to_response(tx)
+
+
+@router.delete("/transactions/{transaction_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_transaction(
+    transaction_id: int,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(database.get_db),
+):
+    try:
+        ledger_service.delete_transaction(db, current_user.business_id, transaction_id)
+    except ledger_service.LedgerError as e:
+        raise HTTPException(status_code=e.status, detail=e.message)

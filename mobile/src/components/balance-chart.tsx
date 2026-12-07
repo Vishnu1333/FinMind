@@ -10,15 +10,18 @@ import { money, shortDate } from '@/lib/format';
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 /**
- * Balance over the last days, rebuilt backwards from today's real balance and
- * the real daily net cash flow (no invented points).
+ * Balance over the last `days` days, rebuilt backwards from today's real
+ * balance and the real daily net cash flow (no invented points). Days with
+ * nothing recorded keep the balance flat, so one entry still draws a line.
  */
-export function balanceSeries(endBalance: number, series: { date: string; net: string }[]): { date: string; value: number }[] {
+export function balanceSeries(endBalance: number, series: { date: string; net: string }[], days = 30): { date: string; value: number }[] {
+  const net = new Map(series.map((s) => [s.date, Number(s.net)]));
   const out: { date: string; value: number }[] = [];
   let bal = endBalance;
-  for (let i = series.length - 1; i >= 0; i--) {
-    out.unshift({ date: series[i].date, value: bal });
-    bal -= Number(series[i].net);
+  for (let i = 0; i < days; i++) {
+    const date = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
+    out.unshift({ date, value: bal });
+    bal -= net.get(date) ?? 0;
   }
   return out;
 }

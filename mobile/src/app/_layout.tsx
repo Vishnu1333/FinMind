@@ -43,6 +43,8 @@ function Navigator() {
           <Stack.Screen name="cards" options={{ headerShown: true, title: 'Cards' }} />
           <Stack.Screen name="transactions" options={{ headerShown: true, title: 'Transactions' }} />
           <Stack.Screen name="notifications" options={{ headerShown: true, title: 'Notifications' }} />
+          <Stack.Screen name="add" options={{ headerShown: true, title: 'Record money' }} />
+          <Stack.Screen name="new-account" options={{ headerShown: true, title: 'Add an account' }} />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="login" />

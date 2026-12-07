@@ -88,8 +88,31 @@ class ProvisioningService:
     # ------------------------------------------------------------------
     # Provision everything for a business
     # ------------------------------------------------------------------
-    def provision(self, business: models.Business, user: models.User) -> None:
+    def provision(self, business: models.Business, user: models.User, demo: bool = True) -> None:
+        """Set up a new business.
+
+        ``demo=True`` builds the simulated environment described above.
+        ``demo=False`` (real sign-ups, see ``config.DEMO_DATA``) only adds the
+        shared categories and a welcome note: no accounts, cards or history,
+        so every figure the user sees comes from what they enter themselves.
+        """
         categories = self.ensure_categories()
+        if not demo:
+            self.db.add(
+                models.Notification(
+                    business_id=business.id,
+                    title="Welcome to FinMind",
+                    message=(
+                        "Add your first account to get started. Then record money in and out, "
+                        "and FinMind will build your balances, budgets and forecasts from it."
+                    ),
+                    read=0,
+                    severity="info",
+                )
+            )
+            self.db.commit()
+            logger.info("Set up business %s (%s) without demo data", business.id, business.name)
+            return
 
         # Accounts
         operating = models.Account(

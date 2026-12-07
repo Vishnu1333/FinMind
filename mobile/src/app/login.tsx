@@ -5,38 +5,55 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ambient, Glass } from '@/components/glass';
 import { Icon, type IconName } from '@/components/icon';
 import { Particles, Rise } from '@/components/motion';
-import { Banner, Button, Card, Field, T } from '@/components/ui';
+import { Banner, Button, Card, Field, Segmented, T } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { API_URL, ApiError, errorText } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 
 const FEATURES: { icon: IconName; text: string }[] = [
-  { icon: 'pay', text: 'Move money and pay suppliers' },
+  { icon: 'cash', text: 'Record money in and out in seconds' },
   { icon: 'budgets', text: 'Budgets, goals and bills' },
-  { icon: 'card', text: 'Freeze cards and set limits' },
+  { icon: 'pay', text: 'Charts of where your money goes' },
   { icon: 'assistant', text: 'Ask FinMind AI about your money' },
 ];
 
+type Mode = 'signin' | 'signup';
+
 export default function Login() {
   const c = useTheme();
-  const { signIn } = useAuth();
+  const { signIn, signUp } = useAuth();
+  const [mode, setMode] = useState<Mode>('signin');
+  const [business, setBusiness] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const signingUp = mode === 'signup';
+
   const submit = async () => {
+    if (signingUp && !business.trim()) {
+      setError('Enter your business or your own name.');
+      return;
+    }
     if (!email.trim() || !password) {
       setError('Enter your email and password.');
+      return;
+    }
+    if (signingUp && password.length < 8) {
+      setError('Use a password of at least 8 characters.');
       return;
     }
     setBusy(true);
     setError(null);
     try {
-      await signIn(email.trim().toLowerCase(), password);
+      if (signingUp) await signUp(email.trim().toLowerCase(), password, business.trim());
+      else await signIn(email.trim().toLowerCase(), password);
     } catch (e) {
-      setError(e instanceof ApiError && e.status === 401 ? 'That email and password don’t match an account.' : errorText(e));
+      if (e instanceof ApiError && e.status === 401) setError('That email and password don’t match an account.');
+      else if (e instanceof ApiError && e.status === 422) setError('Check the email address and use a password of at least 8 characters.');
+      else setError(errorText(e));
       setBusy(false);
     }
   };
@@ -56,12 +73,35 @@ export default function Login() {
             <Rise index={1} style={{ gap: 6 }}>
               <T variant="largeTitle">FinMind</T>
               <T variant="body" tone="secondary">
-                Business banking, made intelligent.
+                Your business money, tracked and explained.
               </T>
             </Rise>
 
             <Rise index={2}>
             <Card style={{ gap: Spacing.four }}>
+              <Segmented<Mode>
+                value={mode}
+                onChange={(m) => {
+                  setMode(m);
+                  setError(null);
+                }}
+                options={[
+                  { value: 'signin', label: 'Sign in' },
+                  { value: 'signup', label: 'Create account' },
+                ]}
+              />
+              {signingUp ? (
+                <Field
+                  label="Business name"
+                  value={business}
+                  onChangeText={setBusiness}
+                  autoCapitalize="words"
+                  autoComplete="organization"
+                  textContentType="organizationName"
+                  placeholder="e.g. Aisha’s Bakery"
+                  returnKeyType="next"
+                />
+              ) : null}
               <Field
                 label="Email"
                 value={email}
@@ -78,14 +118,14 @@ export default function Login() {
                 value={password}
                 onChangeText={setPassword}
                 secureTextEntry
-                autoComplete="password"
-                textContentType="password"
-                placeholder="Your password"
+                autoComplete={signingUp ? 'new-password' : 'password'}
+                textContentType={signingUp ? 'newPassword' : 'password'}
+                placeholder={signingUp ? 'At least 8 characters' : 'Your password'}
                 returnKeyType="go"
                 onSubmitEditing={submit}
               />
               {error ? <Banner text={error} /> : null}
-              <Button title="Sign in" onPress={submit} loading={busy} />
+              <Button title={signingUp ? 'Create account' : 'Sign in'} onPress={submit} loading={busy} />
             </Card>
             </Rise>
 
@@ -104,7 +144,8 @@ export default function Login() {
 
             <Rise index={7}>
               <T variant="caption" tone="tertiary">
-                New to FinMind? Create your business account on the FinMind website, then sign in here. Server: {API_URL}
+                FinMind keeps track of the money you record. It is not a bank and never moves real money.
+                {__DEV__ ? ` Server: ${API_URL}` : ''}
               </T>
             </Rise>
           </View>

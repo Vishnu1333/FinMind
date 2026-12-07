@@ -14,6 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .api import router as api_router
 from .api.auth import router as auth_router
+from .api.legal import router as legal_router
 from .api.accounts import router as accounts_router
 from .api.transactions import router as transactions_router
 from .api.categories import router as categories_router
@@ -83,3 +84,4 @@ app.include_router(predictions_router)
 app.include_router(intelligence_lab_router)
 app.include_router(multimodal_router)
 app.include_router(banking_router)
+app.include_router(legal_router)

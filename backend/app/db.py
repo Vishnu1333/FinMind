@@ -42,7 +42,11 @@ if DATABASE_URL.startswith("sqlite"):
         "SQLite is not supported in FinMind. A PostgreSQL database URL is required."
     )
 
-engine = create_engine(DATABASE_URL, echo=False, future=True)
+# The services compare timestamps with naive datetime.utcnow() values. Run each
+# Postgres session in UTC so those are read as UTC, whatever the server's own
+# timezone is; otherwise entries from the last few hours fall outside "now".
+_connect_args = {"options": "-c timezone=utc"} if DATABASE_URL.startswith("postgresql") else {}
+engine = create_engine(DATABASE_URL, echo=False, future=True, connect_args=_connect_args)
 
 # Base class for all ORM models
 Base = declarative_base()

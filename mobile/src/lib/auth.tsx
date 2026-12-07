@@ -8,7 +8,10 @@ interface AuthState {
   signedIn: boolean;
   me: Me | null;
   signIn: (email: string, password: string) => Promise<void>;
+  signUp: (email: string, password: string, businessName: string) => Promise<void>;
   signOut: () => Promise<void>;
+  /** Permanently deletes the user and their data on the server, then signs out. */
+  deleteAccount: (password: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -53,6 +56,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSignedIn(true);
   }, []);
 
+  const signUp = useCallback(async (email: string, password: string, businessName: string) => {
+    const t = await api.post<{ access_token: string; refresh_token: string }>('/auth/register', {
+      email,
+      password,
+      business_name: businessName,
+    });
+    await saveSession(t.access_token, t.refresh_token);
+    const profile = await api.get<Me>('/auth/me');
+    setMe(profile);
+    setSignedIn(true);
+  }, []);
+
+  const deleteAccount = useCallback(async (password: string) => {
+    await api.post('/auth/delete-account', { password });
+    await clearSession();
+    setMe(null);
+    setSignedIn(false);
+  }, []);
+
   const signOut = useCallback(async () => {
     try {
       await api.post('/auth/logout');
@@ -64,7 +86,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSignedIn(false);
   }, []);
 
-  const value = useMemo(() => ({ ready, signedIn, me, signIn, signOut }), [ready, signedIn, me, signIn, signOut]);
+  const value = useMemo(
+    () => ({ ready, signedIn, me, signIn, signUp, signOut, deleteAccount }),
+    [ready, signedIn, me, signIn, signUp, signOut, deleteAccount],
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

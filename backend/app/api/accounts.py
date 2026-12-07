@@ -37,3 +37,42 @@ def get_account(account_id: int, current_user: models.User = Depends(get_current
     if not account:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Account not found")
     return account
+
+
+# ---------------------------------------------------------------------------
+# Accounts the user adds themselves (money tracker)
+# ---------------------------------------------------------------------------
+from pydantic import Field
+
+from ..services import ledger_service
+
+
+class AccountCreate(BaseModel):
+    name: str = Field(..., min_length=1, max_length=60)
+    # What the account holds today. May be negative (e.g. a credit card).
+    opening_balance: float = 0
+
+
+@router.post("/accounts", response_model=AccountResponse, status_code=status.HTTP_201_CREATED)
+def create_account(
+    body: AccountCreate,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(database.get_db),
+):
+    try:
+        return ledger_service.create_account(db, current_user, body.name, body.opening_balance)
+    except ledger_service.LedgerError as e:
+        raise HTTPException(status_code=e.status, detail=e.message)
+
+
+@router.delete("/accounts/{account_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_account(
+    account_id: int,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(database.get_db),
+):
+    """Delete an account and everything recorded in it."""
+    try:
+        ledger_service.delete_account(db, current_user.business_id, account_id)
+    except ledger_service.LedgerError as e:
+        raise HTTPException(status_code=e.status, detail=e.message)

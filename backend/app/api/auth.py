@@ -56,9 +56,11 @@ def register(user_in: schemas.UserCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(user)
 
-    # Provision the simulated banking environment for the new business
+    # Set up the new business. Demo data (simulated accounts and history) is
+    # only added when DEMO_DATA is switched on; real users start empty.
+    from .. import config
     from ..services.provisioning_service import ProvisioningService
-    ProvisioningService(db).provision(business, user)
+    ProvisioningService(db).provision(business, user, demo=config.DEMO_DATA)
 
     # Create tokens
     access_token = create_access_token({"sub": str(user.id), "business_id": user.business_id})
@@ -106,3 +108,33 @@ def refresh_token(payload: RefreshRequest, db: Session = Depends(get_db)):
 def logout():
     # Stateless logout – client just discards tokens. Endpoint kept for consistency.
     return {"detail": "Logged out"}
+
+
+class DeleteAccountRequest(BaseModel):
+    password: str
+
+
+@router.post("/delete-account", status_code=status.HTTP_204_NO_CONTENT)
+def delete_my_account(
+    body: DeleteAccountRequest,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Permanently delete the signed-in user and, if they are its only user,
+    their business with every account, transaction, document and setting.
+
+    The password is asked again so a borrowed, unlocked phone can't do this.
+    """
+    if not verify_password(body.password, current_user.hashed_password):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="That password isn't right.")
+    business = db.query(models.Business).filter(models.Business.id == current_user.business_id).first()
+    others = (
+        db.query(models.User)
+        .filter(models.User.business_id == current_user.business_id, models.User.id != current_user.id)
+        .count()
+    )
+    if business is not None and others == 0:
+        db.delete(business)  # database cascades remove everything that belongs to it
+    else:
+        db.delete(current_user)
+    db.commit()

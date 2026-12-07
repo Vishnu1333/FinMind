@@ -1,4 +1,5 @@
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { BalanceChart, balanceSeries } from '@/components/balance-chart';
@@ -26,9 +27,9 @@ interface Spending {
 const SPEND_FROM = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 19);
 
 const ACTIONS: { icon: IconName; label: string; go: () => void }[] = [
-  { icon: 'send', label: 'Send', go: () => router.navigate('/payments') },
+  { icon: 'plus', label: 'Record', go: () => router.push('/add') },
+  { icon: 'bank', label: 'Account', go: () => router.push('/new-account') },
   { icon: 'budgets', label: 'Budgets', go: () => router.navigate('/budgets') },
-  { icon: 'card', label: 'Cards', go: () => router.push('/cards') },
   { icon: 'list', label: 'History', go: () => router.push('/transactions') },
 ];
 
@@ -46,11 +47,28 @@ export default function Home() {
   const reload = async () => {
     await Promise.all([summary.reload(), daily.reload(), runway.reload(), accounts.reload(), recent.reload(), unread.reload(), spending.reload()]);
   };
+  // Refresh when coming back from recording money or adding an account.
+  const reloadRef = useRef(reload);
+  useEffect(() => {
+    reloadRef.current = reload;
+  });
+  const firstFocus = useRef(true);
+  useFocusEffect(
+    useCallback(() => {
+      if (firstFocus.current) {
+        firstFocus.current = false;
+        return;
+      }
+      reloadRef.current();
+    }, []),
+  );
+  const noAccounts = accounts.data !== null && accounts.data.length === 0;
   const slices = (spending.data?.breakdown ?? []).map((b) => ({ id: b.category_id, name: b.category_name, amount: Number(b.amount) }));
   const lastDays = (daily.data?.series ?? []).slice(-14).map((d) => ({ date: d.date, income: Number(d.income), expenses: Number(d.expenses) }));
 
   const total = Number(summary.data?.total_balance ?? 0);
-  const points = daily.data ? balanceSeries(total, daily.data.series) : [];
+  // No chart until something is recorded: a flat line says nothing.
+  const points = daily.data?.series.length ? balanceSeries(total, daily.data.series) : [];
   const change = points.length > 1 ? points[points.length - 1].value - points[0].value : 0;
   const changePct = points.length > 1 && points[0].value ? (change / Math.abs(points[0].value)) * 100 : 0;
   const net = Number(summary.data?.net_cash_flow ?? 0);
@@ -80,6 +98,16 @@ export default function Home() {
       }>
       {summary.error ? <Banner text={summary.error} /> : null}
 
+      {noAccounts ? (
+        <Card style={{ gap: Spacing.three }}>
+          <T variant="headline">Welcome to FinMind</T>
+          <T tone="secondary">
+            Start by adding the accounts your business uses, with what each holds today. Then record money in and out, and your charts, budgets and forecasts fill in from it.
+          </T>
+          <Button title="Add your first account" icon="plus" onPress={() => router.push('/new-account')} />
+        </Card>
+      ) : null}
+
       <Hero>
         <View style={{ gap: 4 }}>
           <T variant="footnote" tone="secondary" style={{ fontWeight: '500' }}>
@@ -100,7 +128,7 @@ export default function Home() {
             </T>
           ) : null}
         </View>
-        <BalanceChart points={points} />
+        {points.length > 1 ? <BalanceChart points={points} /> : null}
         <View style={styles.chips}>
           <Chip label="Net, 30 days" value={money(net)} tone={net >= 0 ? 'positive' : 'negative'} />
           <Chip
@@ -147,6 +175,11 @@ export default function Home() {
           <View style={{ padding: Spacing.four }}>
             <Banner text={accounts.error} />
           </View>
+        ) : noAccounts ? (
+          <View style={{ padding: Spacing.four, gap: Spacing.three }}>
+            <Empty icon="bank" title="No accounts yet" text="Add your current account, savings or cash." />
+            <Button title="Add an account" variant="secondary" icon="plus" onPress={() => router.push('/new-account')} />
+          </View>
         ) : (
           accounts.data?.map((a, i) => (
             <View key={a.id}>
@@ -179,7 +212,10 @@ export default function Home() {
             </View>
           ))
         ) : (
-          <Empty icon="list" title="No transactions yet" />
+          <View style={{ padding: Spacing.four, gap: Spacing.three }}>
+            <Empty icon="list" title="Nothing recorded yet" text="Record a sale, a bill or any money in or out." />
+            {noAccounts ? null : <Button title="Record money" variant="secondary" icon="plus" onPress={() => router.push('/add')} />}
+          </View>
         )}
       </Card>
     </Screen>

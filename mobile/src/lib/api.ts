@@ -102,7 +102,12 @@ async function request<T>(method: string, path: string, body?: unknown, retried 
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
-    throw new ApiError(0, `Can't reach FinMind at ${API_URL}. Check that the server is running and your phone is on the same Wi-Fi.`);
+    throw new ApiError(
+      0,
+      __DEV__
+        ? `Can't reach FinMind at ${API_URL}. Check that the server is running and your phone is on the same Wi-Fi.`
+        : "Can't reach FinMind. Check your internet connection and try again.",
+    );
   }
 
   if (res.status === 401 && accessToken && !retried && !path.startsWith('/auth/')) {

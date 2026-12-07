@@ -81,7 +81,7 @@ export default function Payments() {
   };
 
   return (
-    <Screen title="Payments" subtitle="Send money, manage payees and schedules" onRefresh={reload}>
+    <Screen title="Payments" subtitle="Record payments, payees and schedules" onRefresh={reload}>
       <Segmented<Tab>
         value={tab}
         onChange={setTab}
@@ -268,6 +268,9 @@ function SendMoney({ accounts, payees, limits, onSent }: { accounts: Account[]; 
           <Icon name="shield" size={18} color={c.primary} />
           <T variant="headline">Payment safety</T>
         </View>
+        <T variant="footnote" tone="secondary">
+          Payments here are recorded in FinMind to keep your books and balances right. They don’t move money at your bank; pay there as usual.
+        </T>
         {limits ? (
           <>
             <T variant="footnote" tone="secondary">
@@ -283,7 +286,7 @@ function SendMoney({ accounts, payees, limits, onSent }: { accounts: Account[]; 
         )}
       </Card>
 
-      <Sheet visible={reviewing} title="Confirm payment" onClose={() => !busy && setReviewing(false)}>
+      <Sheet visible={reviewing} title="Record this payment?" onClose={() => !busy && setReviewing(false)}>
         <Details
           rows={[
             ['Amount', money(amount ?? 0)],
@@ -305,7 +308,7 @@ function SendMoney({ accounts, payees, limits, onSent }: { accounts: Account[]; 
           />
         ) : null}
         {error ? <Banner text={error} /> : null}
-        <Button title={`Send ${money(amount ?? 0)}`} icon="send" onPress={send} loading={busy} disabled={stepUp && !password} />
+        <Button title={`Record ${money(amount ?? 0)}`} icon="send" onPress={send} loading={busy} disabled={stepUp && !password} />
         <Button title="Edit" variant="plain" onPress={() => setReviewing(false)} disabled={busy} />
       </Sheet>
     </>
@@ -546,7 +549,7 @@ function ScheduledList({
             </View>
           ))
         ) : (
-          <Empty icon="calendar" title="Nothing scheduled" text="Set up rent, salaries or supplier payments to go out on their own." />
+          <Empty icon="calendar" title="Nothing scheduled" text="Set up rent, salaries or supplier payments to be recorded on their due date." />
         )}
       </Card>
 
