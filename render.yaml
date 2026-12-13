@@ -42,6 +42,11 @@ services:
       # The website's address on Vercel (comma-separate any custom domain).
       - key: CORS_ORIGINS
         value: https://fin-mind-psi.vercel.app
+      # Vercel also gives every build its own address. Accept those, but only
+      # under this account's "vishnu1333s-projects" scope, which no one else
+      # can deploy to.
+      - key: CORS_LOCAL_ORIGIN_REGEX
+        value: ^https://fin-mind-[a-z0-9-]+-vishnu1333s-projects\.vercel\.app$
       # Sign-in codes go through Brevo's HTTPS API (free plans block SMTP).
       # API key from app.brevo.com > SMTP & API > API Keys. Server-side only:
       # paste it here yourself, never put it in Git.
