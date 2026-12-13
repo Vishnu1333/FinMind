@@ -39,10 +39,9 @@ services:
       # Render; changing it signs everyone out.
       - key: JWT_PRIVATE_KEY
         generateValue: true
-      # Your website's address on Vercel, e.g. https://finmind.vercel.app
-      # (add your own domain too, comma-separated).
+      # The website's address on Vercel (comma-separate any custom domain).
       - key: CORS_ORIGINS
-        sync: false
+        value: https://fin-mind-psi.vercel.app
       # Sign-in codes go through Brevo's HTTPS API (free plans block SMTP).
       # API key from app.brevo.com > SMTP & API > API Keys. Server-side only:
       # paste it here yourself, never put it in Git.
