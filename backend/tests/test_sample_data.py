@@ -1,0 +1,62 @@
+"""Sample data: a signed-in user can add example accounts and history to their
+own business for a demo, and remove it again without touching their own data."""
+
+import os
+import sys
+
+PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from backend.app import config  # noqa: E402
+from backend.app.main import app  # noqa: E402
+
+client = TestClient(app)
+
+
+def _signup(monkeypatch, email, business):
+    monkeypatch.setattr(config, "LOGIN_OTP", False)
+    monkeypatch.setattr(config, "DEMO_DATA", False)
+    r = client.post("/auth/register", json={"email": email, "password": "Sample-Pass-1", "business_name": business})
+    assert r.status_code == 200, r.text
+    return {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+
+def test_add_and_remove_sample_data(monkeypatch):
+    h = _signup(monkeypatch, "sample_owner@finmind.com", "Sample Owner Co")
+    own = client.post("/accounts", json={"name": "My Cash", "opening_balance": 100}, headers=h)
+    assert own.status_code in (200, 201), own.text
+
+    assert client.get("/business/sample-data", headers=h).json()["loaded"] is False
+    r = client.post("/business/sample-data", headers=h)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["loaded"] and body["accounts"] == 2 and body["transactions"] > 200
+
+    names = [a["name"] for a in client.get("/accounts", headers=h).json()]
+    assert "My Cash" in names and sum(n.startswith("Sample · ") for n in names) == 2
+
+    # Only once.
+    assert client.post("/business/sample-data", headers=h).status_code == 409
+
+    gone = client.delete("/business/sample-data", headers=h)
+    assert gone.status_code == 200 and gone.json()["removed"]["accounts"] == 2 and gone.json()["loaded"] is False
+    names = [a["name"] for a in client.get("/accounts", headers=h).json()]
+    assert names == ["My Cash"]
+
+
+def test_sample_data_stays_in_its_own_business(monkeypatch):
+    a = _signup(monkeypatch, "sample_a@finmind.com", "Sample A Co")
+    b = _signup(monkeypatch, "sample_b@finmind.com", "Sample B Co")
+    assert client.post("/business/sample-data", headers=a).status_code == 200
+    assert client.get("/business/sample-data", headers=b).json()["loaded"] is False
+    assert client.get("/accounts", headers=b).json() == []
+    # B removing "its" sample data leaves A's alone.
+    client.delete("/business/sample-data", headers=b)
+    assert client.get("/business/sample-data", headers=a).json()["loaded"] is True
+
+
+def test_sample_data_needs_sign_in():
+    assert client.post("/business/sample-data").status_code == 401

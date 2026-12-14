@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import {
   CheckCircle2,
+  Database,
   Trash2,
   Settings as SettingsIcon,
 } from 'lucide-react';
@@ -195,12 +196,82 @@ export default function SettingsPage() {
         </div>
       </Card>
 
+      <SampleDataCard />
+
       <DeleteAccountCard businessName={user?.business_name} onDeleted={() => logout()} />
     </div>
   );
 }
 
 /** Permanently delete the user's business and everything recorded in it. */
+interface SampleStatus {
+  loaded: boolean;
+  accounts: number;
+  transactions: number;
+}
+
+/** Add or remove example accounts and six months of transactions, for a demo or review. */
+function SampleDataCard() {
+  const [status, setStatus] = useState<SampleStatus | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    api
+      .get<SampleStatus>('/business/sample-data')
+      .then(setStatus)
+      .catch(() => setStatus(null));
+  }, []);
+
+  const run = async (add: boolean) => {
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      if (add) {
+        const next = await api.post<SampleStatus>('/business/sample-data');
+        setStatus(next);
+        setNotice(`Added ${next.accounts} sample accounts with ${next.transactions} transactions. Open the Dashboard to see them.`);
+      } else {
+        const next = await api.delete<SampleStatus & { removed: { accounts: number; transactions: number } }>('/business/sample-data');
+        setStatus(next);
+        setNotice(`Removed ${next.removed.accounts} sample accounts and ${next.removed.transactions} transactions. Your own records are unchanged.`);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Something went wrong. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card className="animate-fade-up stagger-4">
+      <CardHeader title="Sample data" subtitle="Example records for a demo or a project review" />
+      <div className="px-6 pb-6 space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <p className="text-[13px] text-ink-500 max-w-md">
+            {status?.loaded
+              ? `Loaded: ${status.accounts} accounts named "Sample · …" with ${status.transactions} transactions. Removing them leaves everything you recorded yourself.`
+              : 'Adds two accounts named "Sample · …" with six months of example sales, bills, payroll and a few unusual payments, so the charts, forecasts and anomaly checks have something to show. You can remove them any time.'}
+          </p>
+          {status?.loaded ? (
+            <Button variant="secondary" onClick={() => run(false)} loading={busy}>
+              <Trash2 className="w-4 h-4" /> Remove sample data
+            </Button>
+          ) : (
+            <Button onClick={() => run(true)} loading={busy} disabled={status === null}>
+              <Database className="w-4 h-4" /> Load sample data
+            </Button>
+          )}
+        </div>
+        {notice && <p className="text-[13px] text-primary-700" role="status">{notice}</p>}
+        {error && <p className="text-[13px] text-negative-600" role="alert">{error}</p>}
+      </div>
+    </Card>
+  );
+}
+
 function DeleteAccountCard({ businessName, onDeleted }: { businessName?: string; onDeleted: () => void }) {
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState('');

@@ -47,6 +47,12 @@ CARD_SUFFIXES = ["4821", "9932"]
 
 HISTORY_DAYS = 182  # ~6 months of daily activity
 
+# Sample data a signed-in user can add to their own business (for a demo or a
+# project review) and remove again. Its accounts carry this prefix, which is
+# how they are found and removed; deleting an account removes its
+# transactions and ledger entries with it.
+SAMPLE_PREFIX = "Sample · "
+
 MERCHANTS = {
     "Inventory": ["GoldenCrop Supplies", "Metro Wholesale", "PasarBesar Traders"],
     "Supplies": ["OfficeHub", "Kedai Alat Tulis"],
@@ -157,6 +163,55 @@ class ProvisioningService:
         )
         self.db.commit()
         logger.info("Provisioned business %s (%s)", business.id, business.name)
+
+    # ------------------------------------------------------------------
+    # Sample data on request (existing business)
+    # ------------------------------------------------------------------
+    def sample_accounts(self, business_id: int) -> List[models.Account]:
+        return (
+            self.db.query(models.Account)
+            .filter(models.Account.business_id == business_id, models.Account.name.startswith(SAMPLE_PREFIX))
+            .all()
+        )
+
+    def add_sample_data(self, business: models.Business, user: models.User) -> Dict[str, int]:
+        """Add ~6 months of example accounts and transactions, clearly named
+        "Sample · ...", alongside whatever the user recorded themselves."""
+        categories = self.ensure_categories()
+        operating = models.Account(
+            user_id=user.id, business_id=business.id, name=f"{SAMPLE_PREFIX}Operating Account", balance=Decimal("0")
+        )
+        savings = models.Account(
+            user_id=user.id, business_id=business.id, name=f"{SAMPLE_PREFIX}Business Savings", balance=Decimal("0")
+        )
+        self.db.add_all([operating, savings])
+        self.db.flush()
+        txs = self._generate_history(business, categories, operating, savings)
+        self._record_ledger(operating, savings, txs, Decimal("12500.00"), Decimal("48000.00"))
+        self.db.add(
+            models.Notification(
+                business_id=business.id,
+                title="Sample data added",
+                message=(
+                    "Two sample accounts with six months of example transactions were added. "
+                    "Remove them any time in Settings → Sample data."
+                ),
+                read=0,
+                severity="info",
+            )
+        )
+        self.db.commit()
+        logger.info("Added sample data to business %s", business.id)
+        return {"accounts": 2, "transactions": len(txs)}
+
+    def remove_sample_data(self, business_id: int) -> Dict[str, int]:
+        accounts = self.sample_accounts(business_id)
+        removed_tx = sum(len(a.transactions) for a in accounts)
+        for a in accounts:
+            self.db.delete(a)
+        self.db.commit()
+        logger.info("Removed sample data from business %s", business_id)
+        return {"accounts": len(accounts), "transactions": removed_tx}
 
     # ------------------------------------------------------------------
     # History generation
