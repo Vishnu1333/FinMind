@@ -174,44 +174,64 @@ class ProvisioningService:
             .all()
         )
 
+    def sample_cards(self, business_id: int) -> List[models.Card]:
+        return (
+            self.db.query(models.Card)
+            .filter(models.Card.business_id == business_id, models.Card.is_sample.is_(True))
+            .all()
+        )
+
     def add_sample_data(self, business: models.Business, user: models.User) -> Dict[str, int]:
-        """Add ~6 months of example accounts and transactions, clearly named
-        "Sample · ...", alongside whatever the user recorded themselves."""
-        categories = self.ensure_categories()
-        operating = models.Account(
-            user_id=user.id, business_id=business.id, name=f"{SAMPLE_PREFIX}Operating Account", balance=Decimal("0")
-        )
-        savings = models.Account(
-            user_id=user.id, business_id=business.id, name=f"{SAMPLE_PREFIX}Business Savings", balance=Decimal("0")
-        )
-        self.db.add_all([operating, savings])
-        self.db.flush()
-        txs = self._generate_history(business, categories, operating, savings)
-        self._record_ledger(operating, savings, txs, Decimal("12500.00"), Decimal("48000.00"))
-        self.db.add(
-            models.Notification(
-                business_id=business.id,
-                title="Sample data added",
-                message=(
-                    "Two sample accounts with six months of example transactions were added. "
-                    "Remove them any time in Settings → Sample data."
-                ),
-                read=0,
-                severity="info",
+        """Add example accounts with ~6 months of transactions ("Sample · ...")
+        and two virtual sample cards, alongside whatever the user recorded.
+        Adds only the parts that are missing, so it can complete an older
+        sample set that had no cards."""
+        added = {"accounts": 0, "transactions": 0, "cards": 0}
+        if not self.sample_accounts(business.id):
+            categories = self.ensure_categories()
+            operating = models.Account(
+                user_id=user.id, business_id=business.id, name=f"{SAMPLE_PREFIX}Operating Account", balance=Decimal("0")
             )
-        )
+            savings = models.Account(
+                user_id=user.id, business_id=business.id, name=f"{SAMPLE_PREFIX}Business Savings", balance=Decimal("0")
+            )
+            self.db.add_all([operating, savings])
+            self.db.flush()
+            txs = self._generate_history(business, categories, operating, savings)
+            self._record_ledger(operating, savings, txs, Decimal("12500.00"), Decimal("48000.00"))
+            added["accounts"], added["transactions"] = 2, len(txs)
+        if not self.sample_cards(business.id):
+            for suffix in CARD_SUFFIXES:
+                self.db.add(models.Card(business_id=business.id, last_four=suffix, status="active", is_sample=True))
+            added["cards"] = len(CARD_SUFFIXES)
+        if any(added.values()):
+            self.db.add(
+                models.Notification(
+                    business_id=business.id,
+                    title="Sample data added",
+                    message=(
+                        "Sample accounts with six months of example transactions and two virtual sample cards "
+                        "were added. Remove them any time in Settings → Sample data."
+                    ),
+                    read=0,
+                    severity="info",
+                )
+            )
         self.db.commit()
-        logger.info("Added sample data to business %s", business.id)
-        return {"accounts": 2, "transactions": len(txs)}
+        logger.info("Added sample data to business %s: %s", business.id, added)
+        return added
 
     def remove_sample_data(self, business_id: int) -> Dict[str, int]:
         accounts = self.sample_accounts(business_id)
+        cards = self.sample_cards(business_id)
         removed_tx = sum(len(a.transactions) for a in accounts)
         for a in accounts:
             self.db.delete(a)
+        for c in cards:
+            self.db.delete(c)  # its card controls go with it (ON DELETE CASCADE)
         self.db.commit()
         logger.info("Removed sample data from business %s", business_id)
-        return {"accounts": len(accounts), "transactions": removed_tx}
+        return {"accounts": len(accounts), "transactions": removed_tx, "cards": len(cards)}
 
     # ------------------------------------------------------------------
     # History generation

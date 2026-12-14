@@ -33,7 +33,9 @@ def test_add_and_remove_sample_data(monkeypatch):
     r = client.post("/business/sample-data", headers=h)
     assert r.status_code == 200, r.text
     body = r.json()
-    assert body["loaded"] and body["accounts"] == 2 and body["transactions"] > 200
+    assert body["loaded"] and body["accounts"] == 2 and body["transactions"] > 200 and body["cards"] == 2
+    cards = client.get("/cards", headers=h).json()
+    assert sorted(c["last_four"] for c in cards) == ["4821", "9932"]
 
     names = [a["name"] for a in client.get("/accounts", headers=h).json()]
     assert "My Cash" in names and sum(n.startswith("Sample · ") for n in names) == 2
@@ -43,8 +45,28 @@ def test_add_and_remove_sample_data(monkeypatch):
 
     gone = client.delete("/business/sample-data", headers=h)
     assert gone.status_code == 200 and gone.json()["removed"]["accounts"] == 2 and gone.json()["loaded"] is False
+    assert gone.json()["removed"]["cards"] == 2
     names = [a["name"] for a in client.get("/accounts", headers=h).json()]
     assert names == ["My Cash"]
+    assert client.get("/cards", headers=h).json() == []
+
+
+def test_older_sample_set_gets_its_cards(monkeypatch):
+    """Sample data loaded before cards existed shows "Load" again and only adds the cards."""
+    from backend.app import models
+    from backend.app.db import SessionLocal
+
+    h = _signup(monkeypatch, "sample_old@finmind.com", "Sample Old Co")
+    assert client.post("/business/sample-data", headers=h).status_code == 200
+    me = client.get("/auth/me", headers=h).json()
+    db = SessionLocal()
+    db.query(models.Card).filter(models.Card.business_id == me["business_id"]).delete()
+    db.commit()
+    db.close()
+    status_ = client.get("/business/sample-data", headers=h).json()
+    assert status_["loaded"] is False and status_["accounts"] == 2 and status_["cards"] == 0
+    again = client.post("/business/sample-data", headers=h).json()
+    assert again["loaded"] and again["accounts"] == 2 and again["cards"] == 2
 
 
 def test_sample_data_stays_in_its_own_business(monkeypatch):

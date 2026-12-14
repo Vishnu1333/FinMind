@@ -26,11 +26,16 @@ def get_business(current_user: models.User = Depends(get_current_user), db: Sess
 
 def _sample_status(db: Session, business_id: int) -> dict:
     from ..services.provisioning_service import ProvisioningService
-    accounts = ProvisioningService(db).sample_accounts(business_id)
+    service = ProvisioningService(db)
+    accounts = service.sample_accounts(business_id)
+    cards = service.sample_cards(business_id)
     return {
-        "loaded": bool(accounts),
+        # Fully loaded only when every part is there; an older set without
+        # cards shows "Load" again so the cards can be added.
+        "loaded": bool(accounts) and bool(cards),
         "accounts": len(accounts),
         "transactions": sum(len(a.transactions) for a in accounts),
+        "cards": len(cards),
     }
 
 
@@ -49,7 +54,7 @@ def add_sample_data(current_user: models.User = Depends(get_current_user), db: S
     if not business:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Business not found")
     service = ProvisioningService(db)
-    if service.sample_accounts(business.id):
+    if service.sample_accounts(business.id) and service.sample_cards(business.id):
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Sample data is already loaded.")
     service.add_sample_data(business, current_user)
     return _sample_status(db, business.id)

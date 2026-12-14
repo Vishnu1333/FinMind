@@ -91,6 +91,8 @@ class Card(Base):
     business_id = Column(Integer, ForeignKey("businesses.id", ondelete="CASCADE"), nullable=False)
     last_four = Column(String(4), nullable=False)
     status = Column(String, nullable=False, default="active") # active, blocked
+    # Cards added by Settings → Sample data, so removing sample data can find them.
+    is_sample = Column(Boolean, nullable=False, default=False, server_default="false")
     
     business = relationship("Business")
 
