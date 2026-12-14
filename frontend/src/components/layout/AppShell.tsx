@@ -1,6 +1,6 @@
 'use client';
 
-import { ViewTransition, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -454,16 +454,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        {/* Route changes run as a view transition: the old page settles out and
-            the new one rises in. Browsers without the API use .animate-page. */}
-        <ViewTransition key={pathname} enter="page-swap" exit="page-swap" default="none">
-          <main
-            id="main"
-            className="animate-page flex-1 px-4 sm:px-6 lg:px-8 py-6 lg:py-8 max-w-[1240px] w-full mx-auto min-w-0"
-          >
-            {children}
-          </main>
-        </ViewTransition>
+        <main
+          key={pathname}
+          id="main"
+          className="animate-page flex-1 px-4 sm:px-6 lg:px-8 py-6 lg:py-8 max-w-[1240px] w-full mx-auto min-w-0"
+        >
+          {children}
+        </main>
       </div>
     </div>
   );

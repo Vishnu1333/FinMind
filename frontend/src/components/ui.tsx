@@ -1,6 +1,7 @@
 'use client';
 
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Loader2 } from 'lucide-react';
 
 export function cn(...classes: (string | false | null | undefined)[]): string {
@@ -23,7 +24,7 @@ export function Card({
   return (
     <div
       className={cn(
-        'scroll-rise rounded-[18px] bg-surface border border-line shadow-[var(--shadow-card)]',
+        'rounded-[18px] bg-surface border border-line shadow-[var(--shadow-card)]',
         hover && 'lift',
         className,
       )}
@@ -314,10 +315,12 @@ export function Modal({
     };
   }, [open]);
 
-  if (!open) return null;
-  return (
+  if (!open || typeof document === 'undefined') return null;
+  // Drawn at the top of the page (a portal), so no page animation or panel
+  // can trap it underneath the sidebar or toolbar.
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-fade-in"
+      className="fixed inset-0 z-[60] flex items-center justify-center p-4 animate-fade-in"
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -330,17 +333,23 @@ export function Modal({
       <div
         ref={panelRef}
         tabIndex={-1}
-        className="relative w-full max-w-md rounded-[22px] bg-surface border border-line shadow-[var(--shadow-pop)] animate-dialog overflow-hidden outline-none"
+        className="relative w-full max-w-md max-h-[calc(100dvh-2rem)] flex flex-col rounded-[22px] bg-surface border border-line shadow-[var(--shadow-pop)] animate-dialog overflow-hidden outline-none"
       >
-        <div className="glass-tinted glass-flat !border-0 !border-b !border-line px-6 py-4 !shadow-none !rounded-none">
+        <div className="shrink-0 flex items-center justify-between gap-3 bg-surface-soft border-b border-line px-6 py-4">
           <h3 className="text-[17px] font-semibold text-ink-950">{title}</h3>
+          <button type="button" onClick={onClose} aria-label="Close" className="press focus-ring -mr-2 p-1.5 rounded-full text-ink-400 hover:text-ink-800">
+            <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
         </div>
-        <div className="px-6 pt-4 pb-6">
+        <div className="px-6 pt-4 pb-6 overflow-y-auto overscroll-contain">
           <div className="text-sm text-ink-600 leading-relaxed">{children}</div>
           {footer && <div className="mt-6 flex justify-end gap-2">{footer}</div>}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

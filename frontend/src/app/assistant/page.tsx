@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   AudioLines,
   Camera,
   Check,
@@ -10,8 +11,12 @@ import {
   FileSearch,
   Globe,
   ImagePlus,
+  Info,
+  LineChart,
+  ListOrdered,
   Lock,
   Mic,
+  Package,
   Paperclip,
   Radio,
   Route,
@@ -25,11 +30,12 @@ import {
   Trash2,
   User,
   Volume2,
+  Wallet,
   X,
 } from 'lucide-react';
 import { api, apiErrorMessage } from '@/lib/api';
 import { ASK_HANDOFF_KEY } from '@/lib/nav';
-import { Badge, Button, Card, Toggle, cn } from '@/components/ui';
+import { Badge, Button, Modal, cn } from '@/components/ui';
 import { AiOrb } from '@/components/glass';
 import RouteDiagram from '@/components/RouteDiagram';
 import {
@@ -194,15 +200,66 @@ const KIND_TONE: Record<string, string> = {
 };
 
 const SUGGESTIONS = [
-  "What's my current account balance?",
-  'Show my last 10 transactions.',
-  'How much did I spend on inventory this month?',
-  'Analyze my cash flow.',
-  'What will my cash flow look like over the next 30 days?',
-  'Show unusual transactions.',
-  'Show my notifications.',
-  'Show my cards.',
+  { icon: Wallet, text: "What's my current account balance?" },
+  { icon: ListOrdered, text: 'Show my last 10 transactions.' },
+  { icon: Package, text: 'How much did I spend on inventory this month?' },
+  { icon: LineChart, text: 'Analyze my cash flow.' },
+  { icon: Sparkles, text: 'What will my cash flow look like over the next 30 days?' },
+  { icon: AlertTriangle, text: 'Show unusual transactions.' },
 ];
+
+/** A compact on/off pill for the assistant header. */
+function SwitchChip({
+  icon: Icon,
+  label,
+  checked,
+  disabled = false,
+  title,
+  onChange,
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  checked: boolean;
+  disabled?: boolean;
+  title: string;
+  onChange: (value: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      title={title}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className={cn(
+        'press focus-ring inline-flex items-center gap-1.5 h-8 px-3 rounded-full border text-[12.5px] font-medium transition-colors',
+        checked
+          ? 'bg-primary-600 border-primary-600 text-on-primary'
+          : 'bg-surface border-line text-ink-600 hover:text-ink-900',
+        disabled && 'opacity-50 cursor-not-allowed',
+      )}
+    >
+      <Icon className="w-3.5 h-3.5" />
+      {label}
+    </button>
+  );
+}
+
+/**
+ * Seconds since a request started. Ticks on its own, so the rest of the
+ * (large) assistant page doesn't re-render ten times a second while waiting.
+ */
+function Elapsed() {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const start = Date.now();
+    const t = window.setInterval(() => setSeconds((Date.now() - start) / 1000), 100);
+    return () => window.clearInterval(t);
+  }, []);
+  return <>{seconds.toFixed(1)} s</>;
+}
 
 const LANG_KEY = 'finmind_voice_lang';
 let seq = 0;
@@ -378,11 +435,17 @@ function AssistantBubble({
         {message.provenance && !message.partial && <Evidence p={message.provenance} />}
 
         {message.steps && message.steps.length > 0 && (
-          <div className="space-y-2">
-            {message.steps.map((step, i) => (
-              <StepCard key={i} step={step} />
-            ))}
-          </div>
+          <details className="group">
+            <summary className="cursor-pointer list-none inline-flex items-center gap-1 text-[11.5px] font-medium text-ink-500 hover:text-ink-800 select-none">
+              <span className="transition-transform group-open:rotate-90">›</span>
+              Show the {message.steps.length === 1 ? 'step' : `${message.steps.length} steps`} behind this answer
+            </summary>
+            <div className="space-y-2 mt-2">
+              {message.steps.map((step, i) => (
+                <StepCard key={i} step={step} />
+              ))}
+            </div>
+          </details>
         )}
 
         {pending && (
@@ -465,7 +528,6 @@ export default function AssistantPage() {
     webSearchRef.current = webSearch;
   }, [webSearch]);
   const [error, setError] = useState('');
-  const [elapsed, setElapsed] = useState(0);
   const [caps, setCaps] = useState<Capabilities | null>(null);
 
   // photos
@@ -491,6 +553,7 @@ export default function AssistantPage() {
   const [dictated, setDictated] = useState<{ text: string; english: string; language: string } | null>(null);
   const [prefs, setPrefs] = useState<SpeechPrefs>({ voiceURI: null, rate: 1, muted: false, autoSpeak: false });
   const [speechOpen, setSpeechOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [speakingId, setSpeakingId] = useState<number | null>(null);
   const [charIndex, setCharIndex] = useState<number | null>(null);
   const [canSpeak, setCanSpeak] = useState(false);
@@ -544,17 +607,6 @@ export default function AssistantPage() {
     },
     [],
   );
-
-  // Real elapsed time while a request is in flight (no simulated progress).
-  useEffect(() => {
-    if (!isTyping) return;
-    const start = Date.now();
-    const t = window.setInterval(() => setElapsed((Date.now() - start) / 1000), 100);
-    return () => {
-      window.clearInterval(t);
-      setElapsed(0);
-    };
-  }, [isTyping]);
 
   useEffect(() => {
     if (!voiceMode) return;
@@ -1068,9 +1120,51 @@ export default function AssistantPage() {
   const liveAvailable = !!caps?.cloud.live_voice && !privacy;
 
   return (
-    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px] animate-fade-up">
+    <div className="flex flex-col h-[calc(100vh-8.5rem)] min-h-[520px] max-w-[880px] mx-auto w-full">
+      {/* Header: title on the left, the two switches on the right */}
+      <header className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-line">
+        <div className="flex items-center gap-3 min-w-0">
+          <AiOrb size={34} active={isTyping || voiceState === 'speaking'} />
+          <div className="min-w-0">
+            <h1 className="text-[18px] font-semibold text-ink-950 tracking-tight leading-tight">FinMind AI</h1>
+            <p className="text-[12.5px] text-ink-500 truncate">Answers come from the money you recorded.</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <SwitchChip
+            icon={Lock}
+            label="Private"
+            checked={privacy}
+            title={
+              privacy
+                ? 'Privacy mode on: nothing goes to a cloud provider. Local models only, if installed.'
+                : 'Privacy mode off: cloud AI (Gemini) may explain data, transcribe voice and read photos.'
+            }
+            onChange={(v) => {
+              if (v && voiceMode === 'live') stopVoice('Privacy mode turned on');
+              setPrivacy(v);
+            }}
+          />
+          <SwitchChip
+            icon={Globe}
+            label="Web search"
+            checked={webSearch && !privacy}
+            disabled={privacy}
+            title={
+              privacy
+                ? 'Off in privacy mode.'
+                : 'Checks current information online and cites sources. Your business data is never sent.'
+            }
+            onChange={setWebSearch}
+          />
+          <Button variant="ghost" size="sm" aria-label="How FinMind AI works" title="How FinMind AI works" onClick={() => setAboutOpen(true)} className="rounded-full">
+            <Info className="w-4 h-4" />
+          </Button>
+        </div>
+      </header>
+
       <div
-        className={cn('flex flex-col h-[calc(100vh-10.5rem)] min-h-[540px] min-w-0', dragging && 'drop-glow')}
+        className={cn('flex-1 flex flex-col min-h-0', dragging && 'drop-glow')}
         onDragOver={(e) => {
           if (Array.from(e.dataTransfer.types).includes('Files')) {
             e.preventDefault();
@@ -1086,71 +1180,34 @@ export default function AssistantPage() {
           attachFile(e.dataTransfer.files?.[0], 'ask');
         }}
       >
-        {/* Header */}
-        <div className="hero-panel rounded-[24px] px-5 sm:px-6 py-5 mb-4 relative overflow-hidden">
-          <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5">
-              <AiOrb size={42} active={isTyping || voiceState === 'speaking'} />
-              <div>
-                <h1 className="text-[19px] font-semibold text-ink-950 tracking-tight">FinMind AI</h1>
-                <p className="text-[12.5px] text-ink-500 mt-0.5">
-                  Text, voice and photos. Verified backend tools first; models only explain or read.
-                </p>
-              </div>
-            </div>
-            <div className="rounded-2xl bg-surface/70 border border-line px-4 py-3 sm:w-[300px]">
-              <Toggle
-                checked={privacy}
-                onChange={(v) => {
-                  if (v && voiceMode === 'live') stopVoice('Privacy mode turned on');
-                  setPrivacy(v);
-                }}
-                label="Privacy mode"
-                description={
-                  privacy
-                    ? 'Nothing goes to a cloud provider — text, voice or photos. Local models only, if installed.'
-                    : 'Cloud AI (Gemini) may explain data, transcribe voice and read photos.'
-                }
-              />
-              <div className="mt-3 pt-3 border-t border-line">
-                <Toggle
-                  checked={webSearch && !privacy}
-                  disabled={privacy}
-                  onChange={setWebSearch}
-                  label="Web search"
-                  description={
-                    privacy
-                      ? 'Off in privacy mode.'
-                      : webSearch
-                        ? 'Checks current information online and cites sources. Your business data is never sent.'
-                        : 'Off: current events, rates and rules are not checked online.'
-                  }
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Messages */}
-        <div className="flex-1 overflow-y-auto space-y-5 px-1 pb-4" aria-live="polite">
+        {/* Conversation */}
+        <div className="flex-1 overflow-y-auto overscroll-contain space-y-5 py-5 px-1" aria-live="polite">
           {showSuggestions && (
-            <div className="flex flex-wrap gap-2 pt-1">
-              {SUGGESTIONS.map((s, i) => (
-                <button
-                  key={s}
-                  onClick={() => void send(s)}
-                  className={cn(
-                    'press focus-ring glass glass-specular rounded-full px-3.5 py-1.5 text-[12.5px] text-ink-700 hover:text-primary-600 animate-fade-up',
-                    `stagger-${Math.min(i + 1, 6)}`,
-                  )}
-                >
-                  {s}
-                </button>
-              ))}
+            <div className="flex flex-col items-center text-center pt-6 sm:pt-10">
+              <AiOrb size={52} />
+              <h2 className="mt-4 text-[22px] font-semibold tracking-tight text-ink-950">How can I help?</h2>
+              <p className="mt-1.5 text-[13.5px] text-ink-500 max-w-md">
+                Ask about balances, spending, cash flow or unusual payments. You can also speak, or drop in a photo of a receipt.
+              </p>
+              <div className="mt-7 grid w-full gap-2.5 sm:grid-cols-2 text-left">
+                {SUGGESTIONS.map(({ icon: Icon, text }) => (
+                  <button
+                    key={text}
+                    type="button"
+                    onClick={() => void send(text)}
+                    className="press focus-ring flex items-center gap-3 text-left rounded-2xl border border-line bg-surface px-4 py-3 text-[13px] text-ink-700 hover:border-primary-300 hover:text-primary-700 transition-colors"
+                  >
+                    <span className="w-8 h-8 rounded-xl bg-primary-50 text-primary-600 flex items-center justify-center shrink-0">
+                      <Icon className="w-4 h-4" />
+                    </span>
+                    {text}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
 
-          {messages.map((message) =>
+          {messages.filter((m, i) => !(i === 0 && m.role === 'assistant' && !m.route)).map((message) =>
             message.role === 'user' ? (
               <div key={message.id} className="flex gap-3 justify-end animate-fade-up">
                 <div className="max-w-[min(560px,85%)] space-y-2 flex flex-col items-end">
@@ -1196,14 +1253,14 @@ export default function AssistantPage() {
           {isTyping && (
             <div className="flex gap-3 animate-fade-in">
               <AiOrb size={30} active className="mt-0.5" />
-              <div className="glass glass-specular rounded-2xl rounded-tl-md px-4 py-3 flex items-center gap-3">
+              <div className="rounded-2xl rounded-tl-md bg-surface border border-line px-4 py-3 flex items-center gap-3">
                 <span className="flex items-center gap-1.5">
                   <span className="typing-dot w-1.5 h-1.5 rounded-full bg-primary-500" />
                   <span className="typing-dot w-1.5 h-1.5 rounded-full bg-primary-500" />
                   <span className="typing-dot w-1.5 h-1.5 rounded-full bg-primary-500" />
                 </span>
                 <span className="text-[12px] text-ink-500 tabular">
-                  {busyLabel} · {elapsed.toFixed(1)} s
+                  {busyLabel} · <Elapsed />
                 </span>
               </div>
             </div>
@@ -1211,233 +1268,238 @@ export default function AssistantPage() {
           <div ref={endRef} />
         </div>
 
-        {error && (
-          <p role="alert" className="text-[12.5px] text-negative-600 mb-2 flex items-start gap-1.5">
-            <ShieldAlert className="w-3.5 h-3.5 mt-0.5 shrink-0" /> {error}
-          </p>
-        )}
+        {/* Composer */}
+        <div className="pt-2">
+          {error && (
+            <p role="alert" className="text-[12.5px] text-negative-600 mb-2 flex items-start gap-1.5">
+              <ShieldAlert className="w-3.5 h-3.5 mt-0.5 shrink-0" /> {error}
+            </p>
+          )}
 
-        {voiceMode && (
-          <VoicePanel
-            mode={voiceMode}
-            state={voiceState}
-            levelRef={levelRef}
-            caption={voiceCaption}
-            seconds={voiceSeconds}
-            maxSeconds={voiceMode === 'live' ? liveMax : voiceMode === 'dictate' ? 60 : undefined}
-            note={voiceNote}
-            onInterrupt={
-              voiceMode === 'live'
-                ? () => liveRef.current?.interrupt()
-                : voiceMode === 'conversation'
-                  ? () => {
-                      stopSpeaking();
-                      setSpeakingId(null);
-                      listenTurn();
-                    }
-                  : undefined
-            }
-            onCancel={() => stopVoice(voiceMode === 'dictate' ? 'Dictation cancelled' : undefined)}
-            onEnd={() => {
-              if (voiceMode === 'dictate') {
-                (micRef.current as { finish?: () => void } | null)?.finish?.();
-              } else {
-                stopVoice();
+          {voiceMode && (
+            <VoicePanel
+              mode={voiceMode}
+              state={voiceState}
+              levelRef={levelRef}
+              caption={voiceCaption}
+              seconds={voiceSeconds}
+              maxSeconds={voiceMode === 'live' ? liveMax : voiceMode === 'dictate' ? 60 : undefined}
+              note={voiceNote}
+              onInterrupt={
+                voiceMode === 'live'
+                  ? () => liveRef.current?.interrupt()
+                  : voiceMode === 'conversation'
+                    ? () => {
+                        stopSpeaking();
+                        setSpeakingId(null);
+                        listenTurn();
+                      }
+                    : undefined
               }
-            }}
-          />
-        )}
-
-        {attachment && (
-          <div className="flex flex-wrap items-center gap-2">
-            <AttachmentChip
-              src={attachment.src}
-              name={attachment.name}
-              progress={progress}
-              onEdit={() => setEditorOpen(true)}
-              onRemove={removeAttachment}
+              onCancel={() => stopVoice(voiceMode === 'dictate' ? 'Dictation cancelled' : undefined)}
+              onEnd={() => {
+                if (voiceMode === 'dictate') {
+                  (micRef.current as { finish?: () => void } | null)?.finish?.();
+                } else {
+                  stopVoice();
+                }
+              }}
             />
-            <div className="glass rounded-full p-1 mb-2 inline-flex text-[11.5px]" role="radiogroup" aria-label="What to do with the photo">
-              {(['ask', 'search'] as const).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  role="radio"
-                  aria-checked={attachment.mode === m}
-                  onClick={() => setAttachment({ ...attachment, mode: m })}
-                  className={cn(
-                    'px-3 py-1 rounded-full press',
-                    attachment.mode === m ? 'bg-primary-600 text-on-primary' : 'text-ink-600 hover:text-primary-600',
-                  )}
-                >
-                  {m === 'ask' ? 'Ask about it' : 'Find matching documents'}
-                </button>
-              ))}
+          )}
+
+          {attachment && (
+            <div className="flex flex-wrap items-center gap-2">
+              <AttachmentChip
+                src={attachment.src}
+                name={attachment.name}
+                progress={progress}
+                onEdit={() => setEditorOpen(true)}
+                onRemove={removeAttachment}
+              />
+              <div className="glass rounded-full p-1 mb-2 inline-flex text-[11.5px]" role="radiogroup" aria-label="What to do with the photo">
+                {(['ask', 'search'] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    role="radio"
+                    aria-checked={attachment.mode === m}
+                    onClick={() => setAttachment({ ...attachment, mode: m })}
+                    className={cn(
+                      'px-3 py-1 rounded-full press',
+                      attachment.mode === m ? 'bg-primary-600 text-on-primary' : 'text-ink-600 hover:text-primary-600',
+                    )}
+                  >
+                    {m === 'ask' ? 'Ask about it' : 'Find matching documents'}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Glass command dock */}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            onSubmit();
-          }}
-          className="glass glass-strong glass-specular rounded-[22px] p-2 flex items-center gap-1.5 relative"
-        >
-          <input
-            ref={fileRef}
-            type="file"
-            accept={ACCEPTED_IMAGE_TYPES.join(',')}
-            className="hidden"
-            onChange={(e) => {
-              attachFile(e.target.files?.[0], pickModeRef.current);
-              e.target.value = '';
+          {/* Glass command dock */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              onSubmit();
             }}
-          />
-          <input
-            ref={captureRef}
-            type="file"
-            accept="image/*"
-            capture="environment"
-            className="hidden"
-            onChange={(e) => {
-              attachFile(e.target.files?.[0], pickModeRef.current);
-              e.target.value = '';
-            }}
-          />
-          <span className="pl-1.5 text-ink-400" aria-label={privacy ? 'Private: no cloud' : 'Cloud AI allowed'} title={privacy ? 'Private: no cloud' : 'Cloud AI allowed'}>
-            {privacy ? <Lock className="w-4 h-4 text-primary-600" /> : <Cloud className="w-4 h-4" />}
-          </span>
+            className="rounded-[22px] p-2 flex items-center gap-1.5 relative bg-surface border border-line shadow-[var(--shadow-card)]"
+          >
+            <input
+              ref={fileRef}
+              type="file"
+              accept={ACCEPTED_IMAGE_TYPES.join(',')}
+              className="hidden"
+              onChange={(e) => {
+                attachFile(e.target.files?.[0], pickModeRef.current);
+                e.target.value = '';
+              }}
+            />
+            <input
+              ref={captureRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              onChange={(e) => {
+                attachFile(e.target.files?.[0], pickModeRef.current);
+                e.target.value = '';
+              }}
+            />
+            <span className="pl-1.5 text-ink-400" aria-label={privacy ? 'Private: no cloud' : 'Cloud AI allowed'} title={privacy ? 'Private: no cloud' : 'Cloud AI allowed'}>
+              {privacy ? <Lock className="w-4 h-4 text-primary-600" /> : <Cloud className="w-4 h-4" />}
+            </span>
 
-          <div className="relative">
+            <div className="relative">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-label="Attach a photo"
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpen((o) => !o)}
+                disabled={isTyping}
+                className="rounded-[14px]"
+              >
+                <Paperclip className="w-4 h-4" />
+              </Button>
+              {menuOpen && (
+                <div
+                  role="menu"
+                  className="absolute bottom-12 left-0 z-20 w-64 glass glass-strong rounded-2xl p-1.5 shadow-[var(--shadow-pop)] animate-fade-up"
+                >
+                  {MENU.map((it) => (
+                    <button
+                      key={it.key}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => onMenu(it.key)}
+                      className="w-full text-left flex items-start gap-2.5 px-3 py-2 rounded-xl hover:bg-surface-soft press"
+                    >
+                      <it.icon className="w-4 h-4 text-primary-600 mt-0.5" />
+                      <span>
+                        <span className="block text-[12.5px] font-medium text-ink-800">{it.label}</span>
+                        <span className="block text-[11px] text-ink-500">{it.hint}</span>
+                      </span>
+                    </button>
+                  ))}
+                  {privacyBlocksImages && (
+                    <p className="px-3 py-2 text-[11px] text-caution-600">Privacy mode: no local vision model is available, so photos can’t be read.</p>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <input
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onPaste={(e) => {
+                const f = Array.from(e.clipboardData.files).find((x) => x.type.startsWith('image/'));
+                if (f) {
+                  e.preventDefault();
+                  attachFile(f, 'ask');
+                }
+              }}
+              aria-label="Message FinMind AI"
+              placeholder={
+                attachment
+                  ? attachment.mode === 'search'
+                    ? 'Press Send to find matching documents…'
+                    : 'Ask about this photo (optional)…'
+                  : privacy
+                    ? 'Ask privately — no cloud provider is used…'
+                    : 'Ask, speak, or drop a photo…'
+              }
+              className="flex-1 min-w-0 bg-transparent px-1.5 py-2 text-[14px] text-ink-950 placeholder:text-ink-400 outline-none"
+              disabled={isTyping}
+            />
+            {dictated && input === dictated.text && dictated.language !== 'en' && (
+              <Badge tone="primary" className="hidden md:inline-flex">తె · {dictated.english.slice(0, 28)}…</Badge>
+            )}
+            {privacy && (
+              <Badge tone="primary" className="hidden sm:inline-flex">
+                <ShieldCheck className="w-3 h-3" /> Private
+              </Badge>
+            )}
+
+            <select
+              aria-label="Voice language"
+              value={lang}
+              onChange={(e) => chooseLang(e.target.value as Lang)}
+              className="hidden sm:block bg-transparent text-[12px] text-ink-600 rounded-lg px-1 py-1 outline-none focus-ring"
+            >
+              <option value="en">EN</option>
+              <option value="te">తెలుగు</option>
+              <option value="auto">Auto</option>
+            </select>
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              aria-label="Attach a photo"
-              aria-expanded={menuOpen}
-              onClick={() => setMenuOpen((o) => !o)}
-              disabled={isTyping}
-              className="rounded-[14px]"
+              aria-label="Dictate a message"
+              title={privacyBlocksVoice ? 'Needs a local speech model in privacy mode' : 'Dictate'}
+              onClick={() => (voiceMode ? stopVoice() : void startDictation())}
+              disabled={isTyping && !voiceMode}
+              className={cn('rounded-[14px]', voiceMode === 'dictate' && 'text-primary-600')}
             >
-              <Paperclip className="w-4 h-4" />
+              <Mic className="w-4 h-4" />
             </Button>
-            {menuOpen && (
-              <div
-                role="menu"
-                className="absolute bottom-12 left-0 z-20 w-64 glass glass-strong rounded-2xl p-1.5 shadow-[var(--shadow-pop)] animate-fade-up"
-              >
-                {MENU.map((it) => (
-                  <button
-                    key={it.key}
-                    type="button"
-                    role="menuitem"
-                    onClick={() => onMenu(it.key)}
-                    className="w-full text-left flex items-start gap-2.5 px-3 py-2 rounded-xl hover:bg-surface-soft press"
-                  >
-                    <it.icon className="w-4 h-4 text-primary-600 mt-0.5" />
-                    <span>
-                      <span className="block text-[12.5px] font-medium text-ink-800">{it.label}</span>
-                      <span className="block text-[11px] text-ink-500">{it.hint}</span>
-                    </span>
-                  </button>
-                ))}
-                {privacyBlocksImages && (
-                  <p className="px-3 py-2 text-[11px] text-caution-600">Privacy mode: no local vision model is available, so photos can’t be read.</p>
-                )}
-              </div>
-            )}
-          </div>
-
-          <input
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onPaste={(e) => {
-              const f = Array.from(e.clipboardData.files).find((x) => x.type.startsWith('image/'));
-              if (f) {
-                e.preventDefault();
-                attachFile(f, 'ask');
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-label={liveAvailable ? 'Start live voice conversation' : 'Start voice conversation'}
+              title={
+                privacy
+                  ? privacyBlocksVoice
+                    ? 'Voice needs a local speech model in privacy mode'
+                    : 'Voice conversation (local)'
+                  : liveAvailable
+                    ? 'Live voice (real-time, interruptible)'
+                    : 'Voice conversation'
               }
-            }}
-            aria-label="Message FinMind AI"
-            placeholder={
-              attachment
-                ? attachment.mode === 'search'
-                  ? 'Press Send to find matching documents…'
-                  : 'Ask about this photo (optional)…'
-                : privacy
-                  ? 'Ask privately — no cloud provider is used…'
-                  : 'Ask, speak, or drop a photo…'
-            }
-            className="flex-1 min-w-0 bg-transparent px-1.5 py-2 text-[14px] text-ink-950 placeholder:text-ink-400 outline-none"
-            disabled={isTyping}
-          />
-          {dictated && input === dictated.text && dictated.language !== 'en' && (
-            <Badge tone="primary" className="hidden md:inline-flex">తె · {dictated.english.slice(0, 28)}…</Badge>
-          )}
-          {privacy && (
-            <Badge tone="primary" className="hidden sm:inline-flex">
-              <ShieldCheck className="w-3 h-3" /> Private
-            </Badge>
-          )}
-
-          <select
-            aria-label="Voice language"
-            value={lang}
-            onChange={(e) => chooseLang(e.target.value as Lang)}
-            className="hidden sm:block bg-transparent text-[12px] text-ink-600 rounded-lg px-1 py-1 outline-none focus-ring"
-          >
-            <option value="en">EN</option>
-            <option value="te">తెలుగు</option>
-            <option value="auto">Auto</option>
-          </select>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            aria-label="Dictate a message"
-            title={privacyBlocksVoice ? 'Needs a local speech model in privacy mode' : 'Dictate'}
-            onClick={() => (voiceMode ? stopVoice() : void startDictation())}
-            disabled={isTyping && !voiceMode}
-            className={cn('rounded-[14px]', voiceMode === 'dictate' && 'text-primary-600')}
-          >
-            <Mic className="w-4 h-4" />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            aria-label={liveAvailable ? 'Start live voice conversation' : 'Start voice conversation'}
-            title={
-              privacy
-                ? privacyBlocksVoice
-                  ? 'Voice needs a local speech model in privacy mode'
-                  : 'Voice conversation (local)'
-                : liveAvailable
-                  ? 'Live voice (real-time, interruptible)'
-                  : 'Voice conversation'
-            }
-            onClick={() => (voiceMode ? stopVoice() : liveAvailable ? void startLive() : void startConversation())}
-            className={cn('rounded-[14px]', (voiceMode === 'live' || voiceMode === 'conversation') && 'text-primary-600')}
-          >
-            {liveAvailable ? <Radio className="w-4 h-4" /> : <AudioLines className="w-4 h-4" />}
-          </Button>
-          <Button
-            type="submit"
-            disabled={(!input.trim() && !attachment) || isTyping}
-            aria-label="Send"
-            className="rounded-[16px]"
-          >
-            <Send className="w-4 h-4" />
-          </Button>
-        </form>
+              onClick={() => (voiceMode ? stopVoice() : liveAvailable ? void startLive() : void startConversation())}
+              className={cn('rounded-[14px]', (voiceMode === 'live' || voiceMode === 'conversation') && 'text-primary-600')}
+            >
+              {liveAvailable ? <Radio className="w-4 h-4" /> : <AudioLines className="w-4 h-4" />}
+            </Button>
+            <Button
+              type="submit"
+              disabled={(!input.trim() && !attachment) || isTyping}
+              aria-label="Send"
+              className="rounded-[16px]"
+            >
+              <Send className="w-4 h-4" />
+            </Button>
+          </form>
+          <p className="mt-2 text-center text-[11px] text-ink-400">
+            {privacy ? 'Private: nothing is sent to a cloud provider.' : 'FinMind AI checks your records first; AI only explains what they show.'}
+          </p>
+        </div>
       </div>
 
-      {/* Routing panel — driven by real reply metadata */}
-      <aside className="hidden xl:block">
-        <div className="sticky top-24 space-y-4">
-          <Card className="p-5">
+      <Modal open={aboutOpen} onClose={() => setAboutOpen(false)} title="How FinMind AI works">
+        <div className="space-y-6">
+          <section>
             <div className="flex items-center gap-2">
               <Route className="w-4 h-4 text-primary-600" />
               <h2 className="text-[14px] font-semibold text-ink-950">How this answer was routed</h2>
@@ -1455,9 +1517,9 @@ export default function AssistantPage() {
               <li>• Privacy mode never calls Gemini; a local Ollama model is used only if it is running.</li>
               <li>• The business is always taken from your login, never from the message.</li>
             </ul>
-          </Card>
+          </section>
 
-          <Card className="p-5">
+          <section>
             <div className="flex items-center gap-2">
               <AudioLines className="w-4 h-4 text-primary-600" />
               <h2 className="text-[14px] font-semibold text-ink-950">Voice & photos</h2>
@@ -1487,9 +1549,9 @@ export default function AssistantPage() {
                 <Trash2 className="w-3.5 h-3.5" /> Delete media
               </Button>
             </div>
-          </Card>
-        </div>
-      </aside>
+          </section>
+                </div>
+      </Modal>
 
       <CameraModal
         open={cameraOpen}

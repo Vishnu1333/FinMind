@@ -349,8 +349,8 @@ select option {
 .glass-clear {
   position: relative;
   isolation: isolate;
-  -webkit-backdrop-filter: saturate(180%) blur(var(--glass-blur));
-  backdrop-filter: saturate(180%) blur(var(--glass-blur));
+  /* Solid surfaces: a live backdrop blur on the sticky sidebar, toolbar and
+     dozens of panels made every scroll frame repaint what sat behind them. */
   border: 1px solid var(--glass-edge);
   background-clip: padding-box;
   box-shadow:
@@ -359,16 +359,16 @@ select option {
     0 12px 32px -14px var(--glass-shadow);
 }
 .glass {
-  background-color: var(--glass-bg);
+  background-color: var(--surface-elevated);
 }
 .glass-strong {
-  background-color: var(--glass-bg-strong);
+  background-color: var(--surface-elevated);
 }
 .glass-tinted {
   background-image: linear-gradient(180deg, var(--glass-tint-start), var(--glass-tint-end));
 }
 .glass-clear {
-  background-color: color-mix(in srgb, var(--glass-bg) 60%, transparent);
+  background-color: var(--surface-elevated);
 }
 /* surfaces embedded in another panel keep the fill, not the rim */
 .glass-flat {
@@ -543,13 +543,13 @@ html[data-transparency="reduced"] .ambient-backdrop {
 }
 
 .animate-fade-up {
-  animation: fade-up 0.5s var(--ease-out) both;
+  animation: fade-up 0.28s var(--ease-out) both;
 }
 .animate-fade-in {
   animation: fade-in 0.3s ease both;
 }
 .animate-page {
-  animation: page-in 0.38s var(--ease-out) both;
+  animation: fade-in 0.18s ease-out both;
 }
 .animate-pop {
   animation: pop-in var(--dur-small) var(--ease-spring) both;
@@ -574,14 +574,14 @@ html[data-transparency="reduced"] .ambient-backdrop {
 .animate-ring-once {
   animation: ring-once 1.4s var(--ease-out) 0.4s 2 both;
 }
-.stagger-1 { animation-delay: 50ms; }
-.stagger-2 { animation-delay: 100ms; }
-.stagger-3 { animation-delay: 150ms; }
-.stagger-4 { animation-delay: 200ms; }
+.stagger-1 { animation-delay: 30ms; }
+.stagger-2 { animation-delay: 60ms; }
+.stagger-3 { animation-delay: 90ms; }
+.stagger-4 { animation-delay: 120ms; }
 
 /* list rows cascade in once (first 12 rows; later rows appear with the last) */
 .list-stagger > * {
-  animation: fade-up 0.5s var(--ease-out) both;
+  animation: fade-up 0.28s var(--ease-out) both;
 }
 .list-stagger > :nth-child(1) { animation-delay: 35ms; }
 .list-stagger > :nth-child(2) { animation-delay: 70ms; }
@@ -597,8 +597,8 @@ html[data-transparency="reduced"] .ambient-backdrop {
 .list-stagger > :nth-child(12) { animation-delay: 420ms; }
 .list-stagger > :nth-child(n + 13) { animation-delay: 455ms; }
 
-.stagger-5 { animation-delay: 250ms; }
-.stagger-6 { animation-delay: 300ms; }
+.stagger-5 { animation-delay: 150ms; }
+.stagger-6 { animation-delay: 180ms; }
 
 /* reveal on first viewport entry (Reveal component toggles data-shown) */
 .reveal {
@@ -689,7 +689,7 @@ html[data-transparency="reduced"] .ambient-backdrop {
 /* SVG diagram helpers (Intelligence Lab) */
 .diagram-node {
   opacity: 0;
-  animation: fade-up 0.45s var(--ease-out) both;
+  animation: fade-up 0.28s var(--ease-out) both;
   transition: transform 180ms var(--ease-out), filter 180ms ease, opacity 180ms ease;
   transform-box: fill-box;
   transform-origin: center;
@@ -928,61 +928,6 @@ html[data-transparency="reduced"] .ambient-backdrop {
   animation: pop-dot 0.35s var(--ease-spring) both;
 }
 
-/* cards rise into place as they scroll into view (scroll-driven, no JS).
-   Uses the individual translate/opacity properties so it never collides
-   with the hover lift (transform). Already-visible cards show immediately. */
-@supports (animation-timeline: view()) {
-  .scroll-rise {
-    animation: scroll-rise linear both;
-    animation-timeline: view();
-    animation-range: entry 0% entry 35%;
-  }
-  @keyframes scroll-rise {
-    from {
-      opacity: 0;
-      translate: 0 28px;
-      scale: 0.985;
-    }
-    to {
-      opacity: 1;
-      translate: 0 0;
-      scale: 1;
-    }
-  }
-}
-
-/* route change: old page fades/settles out, new page rises in. Only the
-   page content animates; the shell (sidebar, toolbar) stays live. */
-::view-transition-old(root) {
-  animation: none;
-  display: none;
-}
-::view-transition-new(root) {
-  animation: none;
-}
-@supports (view-transition-name: none) {
-  main.animate-page {
-    animation: none;
-  }
-}
-::view-transition-old(.page-swap) {
-  animation: 160ms var(--ease-in-out) both vt-out;
-}
-::view-transition-new(.page-swap) {
-  animation: 380ms var(--ease-out) 60ms both vt-in;
-}
-@keyframes vt-out {
-  to {
-    opacity: 0;
-    transform: translateY(-6px) scale(0.995);
-  }
-}
-@keyframes vt-in {
-  from {
-    opacity: 0;
-    transform: translateY(14px) scale(0.995);
-  }
-}
 
 @media (prefers-reduced-motion: reduce) {
   *,
