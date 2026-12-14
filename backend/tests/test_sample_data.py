@@ -60,3 +60,18 @@ def test_sample_data_stays_in_its_own_business(monkeypatch):
 
 def test_sample_data_needs_sign_in():
     assert client.post("/business/sample-data").status_code == 401
+
+
+def test_model_scores_come_from_the_registry(monkeypatch):
+    import json
+
+    h = _signup(monkeypatch, "scores_owner@finmind.com", "Scores Owner Co")
+    r = client.get("/predictions/model-scores", headers=h)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    registry = json.load(open(os.path.join(PROJECT_ROOT, "data", "models", "registry.json")))
+    selected = next(e for e in registry.values() if e.get("task") == "forecasting" and e.get("selected"))
+    assert body["forecast"]["value"] == round(selected["metrics"]["pooled_recursive_30d_scaled"]["r2"], 3)
+    assert body["forecast"]["metric"] == "r2" and body["forecast"]["test_size"] == 60
+    assert body["anomaly"]["value"] == round(registry["finmind_anomaly"]["metrics"]["roc_auc"], 3)
+    assert client.get("/predictions/model-scores").status_code == 401

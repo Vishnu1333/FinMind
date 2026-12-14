@@ -91,7 +91,7 @@ export default function TransactionsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={<ArrowLeftRight className="w-5 h-5" />} eyebrow="Money"
+      <PageHeader accuracy="records" icon={<ArrowLeftRight className="w-5 h-5" />} eyebrow="Money"
         title="Transactions"
         subtitle="Search, review and correct everything you've recorded."
         actions={

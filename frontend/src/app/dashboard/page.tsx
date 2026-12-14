@@ -35,6 +35,7 @@ import { useAuth } from '@/lib/auth';
 import { apiErrorMessage } from '@/lib/api';
 import { formatDate, formatMYR, formatSignedMYR } from '@/lib/format';
 import { Badge, Button, Card, CardHeader, Skeleton, Stat, cn } from '@/components/ui';
+import { AccuracyTag } from '@/components/accuracy';
 import { EmptyState, ErrorState, PageHeader } from '@/components/states';
 import { CHART_COLORS, ChartTooltip, axisProps, gridProps, useChartMotion } from '@/components/charts';
 import { AiOrb, AnimatedNumber, Reveal } from '@/components/glass';
@@ -191,7 +192,7 @@ export default function DashboardPage() {
   if (summary.error || !summary.data) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Dashboard" subtitle="Financial overview" />
+        <PageHeader accuracy="records" title="Dashboard" subtitle="Financial overview" />
         <ErrorState message={apiErrorMessage(summary.error, 'your financial overview')} onRetry={refetchAll} />
       </div>
     );
@@ -207,7 +208,7 @@ export default function DashboardPage() {
   if (!hasAccounts && !hasTransactions && !hasActivity) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Financial overview" subtitle="Your financial workspace is ready." />
+        <PageHeader accuracy="records" title="Financial overview" subtitle="Your financial workspace is ready." />
         <Card className="p-12 text-center">
           <div className="max-w-md mx-auto space-y-4">
             <AiOrb size={48} className="mx-auto" />
@@ -302,6 +303,7 @@ export default function DashboardPage() {
               {firstName ? `, ${firstName}` : ''}
             </p>
             <h1 className="mt-1 text-[15px] text-ink-600">{user?.business_name ?? 'Your business'} · total balance</h1>
+            <AccuracyTag kind="records" className="mt-1.5" />
             <p className="mt-3 text-[44px] sm:text-[56px] leading-none font-semibold tracking-[-0.03em] text-ink-950">
               <AnimatedNumber value={totalBalance} format={(n) => formatMYR(n)} duration={1000} />
             </p>
@@ -381,7 +383,7 @@ export default function DashboardPage() {
           },
         ].map((k, i) => (
           <div key={k.label} className={`animate-fade-up stagger-${i + 1} h-full`}>
-            <Stat label={k.label} value={k.value} tone={k.tone} icon={k.icon} sub={k.sub} spark={k.spark} className="h-full" />
+            <Stat label={k.label} value={k.value} tone={k.tone} icon={k.icon} sub={k.sub} spark={k.spark} accuracy="records" className="h-full" />
           </div>
         ))}
       </div>
@@ -405,6 +407,7 @@ export default function DashboardPage() {
         <Reveal className="xl:col-span-3">
           <Card className="h-full">
             <CardHeader
+              accuracy="records"
               title="Cash flow — last 30 days"
               subtitle="Daily net movement of money across your accounts"
               action={
@@ -463,6 +466,7 @@ export default function DashboardPage() {
         <Reveal className="xl:col-span-2" delay={80}>
           <Card className="h-full">
             <CardHeader
+              accuracy="records"
               title="Spending by category"
               subtitle="Where your money went"
               action={
@@ -555,7 +559,7 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 xl:grid-cols-5 gap-6">
         <Reveal className="xl:col-span-2">
           <Card className="h-full">
-            <CardHeader title="Income vs expenses" subtitle="Weekly totals, last 30 days" />
+            <CardHeader accuracy="records" title="Income vs expenses" subtitle="Weekly totals, last 30 days" />
             <div className="px-3 pb-4 h-[250px]">
               {weekly.length === 0 ? (
                 <p className="px-3 text-[13px] text-ink-500">No activity in this period.</p>
@@ -578,6 +582,7 @@ export default function DashboardPage() {
         <Reveal className="xl:col-span-3" delay={80}>
           <Card className="h-full">
             <CardHeader
+              accuracy="forecast"
               title="Predictive intelligence"
               subtitle="Actual net cash flow, then the served model's 30-day forecast"
               action={
@@ -665,6 +670,7 @@ export default function DashboardPage() {
         <Reveal className="xl:col-span-2">
           <Card className="h-full">
             <CardHeader
+              accuracy="records"
               title="AI insights"
               subtitle="Computed from your real financial data"
               action={
@@ -716,6 +722,7 @@ export default function DashboardPage() {
         <Reveal className="xl:col-span-3" delay={80}>
           <Card className="h-full">
             <CardHeader
+              accuracy="records"
               title="Recent transactions"
               subtitle="Latest activity across your accounts"
               action={

@@ -160,7 +160,7 @@ export default function DocumentsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={<FileText className="w-5 h-5" />} eyebrow="Knowledge & AI"
+      <PageHeader accuracy="photo" icon={<FileText className="w-5 h-5" />} eyebrow="Knowledge & AI"
         title="Documents"
         subtitle="Upload financial documents and ask questions grounded in their content."
         actions={
@@ -243,6 +243,7 @@ export default function DocumentsPage() {
           {/* Library */}
           <Card className="animate-fade-up stagger-1">
             <CardHeader
+              accuracy="photo"
               title="Your documents"
               subtitle={docs.length > 0 ? `${docs.length} uploaded` : 'Nothing uploaded yet'}
               action={

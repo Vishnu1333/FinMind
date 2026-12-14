@@ -3,6 +3,7 @@
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Loader2 } from 'lucide-react';
+import { AccuracyTag, type AccuracyKind } from '@/components/accuracy';
 
 export function cn(...classes: (string | false | null | undefined)[]): string {
   return classes.filter(Boolean).join(' ');
@@ -16,19 +17,23 @@ export function Card({
   children,
   className,
   hover = false,
+  accuracy,
 }: {
   children: React.ReactNode;
   className?: string;
   hover?: boolean;
+  /** Small corner label: how exact this card's figures are. */
+  accuracy?: AccuracyKind;
 }) {
   return (
     <div
       className={cn(
-        'rounded-[18px] bg-surface border border-line shadow-[var(--shadow-card)]',
+        'relative rounded-[18px] bg-surface border border-line shadow-[var(--shadow-card)]',
         hover && 'lift',
         className,
       )}
     >
+      {accuracy && <AccuracyTag kind={accuracy} className="absolute top-2.5 right-3.5 z-[1]" />}
       {children}
     </div>
   );
@@ -39,11 +44,14 @@ export function CardHeader({
   subtitle,
   action,
   className,
+  accuracy,
 }: {
   title: React.ReactNode;
   subtitle?: React.ReactNode;
   action?: React.ReactNode;
   className?: string;
+  /** Small corner label: how exact this section's figures are. */
+  accuracy?: AccuracyKind;
 }) {
   return (
     <div className={cn('flex items-start justify-between gap-4 px-6 pt-5 pb-4', className)}>
@@ -51,7 +59,12 @@ export function CardHeader({
         <h3 className="text-[15px] font-semibold text-ink-950 leading-tight">{title}</h3>
         {subtitle && <p className="text-[13px] text-ink-500 mt-0.5">{subtitle}</p>}
       </div>
-      {action && <div className="shrink-0">{action}</div>}
+      {(action || accuracy) && (
+        <div className="shrink-0 flex flex-col items-end gap-2">
+          {accuracy && <AccuracyTag kind={accuracy} />}
+          {action}
+        </div>
+      )}
     </div>
   );
 }
@@ -377,10 +390,13 @@ export function Stat({
   icon,
   className,
   spark,
+  accuracy,
 }: {
   label: string;
   value: React.ReactNode;
   sub?: React.ReactNode;
+  /** Small label under the figure: how exact it is. */
+  accuracy?: AccuracyKind;
   tone?: 'neutral' | 'positive' | 'negative' | 'primary';
   icon?: React.ReactNode;
   className?: string;
@@ -412,6 +428,7 @@ export function Stat({
       </div>
       {sub && <div className="text-[12.5px] text-ink-500 mt-1">{sub}</div>}
       {spark && <div className="mt-3 -mx-1 h-9">{spark}</div>}
+      {accuracy && <AccuracyTag kind={accuracy} className="mt-3" />}
     </Card>
   );
 }

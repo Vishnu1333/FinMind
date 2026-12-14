@@ -3,6 +3,7 @@
 import { RefreshCw } from 'lucide-react';
 import { Button, Card, Skeleton, cn } from './ui';
 import { EmptyIllustration, PageEmblem } from './graphics';
+import { AccuracyTag, type AccuracyKind } from './accuracy';
 
 /** Full-page loading skeleton for data pages. */
 export function PageSkeleton({ rows = 3 }: { rows?: number }) {
@@ -89,15 +90,19 @@ export function PageHeader({
   actions,
   icon,
   eyebrow,
+  accuracy,
 }: {
   title: string;
   subtitle?: string;
   actions?: React.ReactNode;
   icon?: React.ReactNode;
   eyebrow?: string;
+  /** Small corner label: how exact this page's figures are. */
+  accuracy?: AccuracyKind;
 }) {
   return (
-    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 animate-fade-up">
+    <div className="relative flex flex-col sm:flex-row sm:items-end justify-between gap-3 animate-fade-up">
+      {accuracy && <AccuracyTag kind={accuracy} className="sm:absolute sm:top-0 sm:right-0 order-last sm:order-none" />}
       <div className="flex items-center gap-3.5 min-w-0">
         {icon && <PageEmblem>{icon}</PageEmblem>}
         <div className="min-w-0">
@@ -108,7 +113,7 @@ export function PageHeader({
           {subtitle && <p className="text-[13.5px] text-ink-500 mt-1 text-balance">{subtitle}</p>}
         </div>
       </div>
-      {actions && <div className="flex items-center gap-2 flex-wrap">{actions}</div>}
+      {actions && <div className={cn('flex items-center gap-2 flex-wrap', accuracy && 'sm:pt-5')}>{actions}</div>}
     </div>
   );
 }

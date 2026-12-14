@@ -37,6 +37,7 @@ import { api, apiErrorMessage } from '@/lib/api';
 import { ASK_HANDOFF_KEY } from '@/lib/nav';
 import { Badge, Button, Modal, cn } from '@/components/ui';
 import { AiOrb } from '@/components/glass';
+import { AccuracyTag } from '@/components/accuracy';
 import RouteDiagram from '@/components/RouteDiagram';
 import {
   AttachmentChip,
@@ -1128,6 +1129,7 @@ export default function AssistantPage() {
           <div className="min-w-0">
             <h1 className="text-[18px] font-semibold text-ink-950 tracking-tight leading-tight">FinMind AI</h1>
             <p className="text-[12.5px] text-ink-500 truncate">Answers come from the money you recorded.</p>
+            <AccuracyTag kind="ai" className="mt-1" />
           </div>
         </div>
         <div className="flex items-center gap-2">

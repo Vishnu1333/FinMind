@@ -370,6 +370,7 @@ function Payees({ payees, loading, onChange }: { payees: Payee[]; loading: boole
   return (
     <Card>
       <CardHeader
+        accuracy="records"
         title="Payees"
         subtitle="Suppliers and people you pay. Account numbers are shown masked."
         action={
@@ -550,6 +551,7 @@ function ScheduledPayments({
   return (
     <Card>
       <CardHeader
+        accuracy="records"
         title="Scheduled & recurring"
         subtitle={upcoming.length ? `${upcoming.length} active · about ${formatMYR(monthly)} a month in repeating payments` : 'Pay rent, suppliers or savings automatically.'}
         action={
@@ -709,7 +711,7 @@ export default function PaymentsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
+      <PageHeader accuracy="records"
         icon={<Send className="w-5 h-5" />}
         eyebrow="Banking"
         title="Payments"

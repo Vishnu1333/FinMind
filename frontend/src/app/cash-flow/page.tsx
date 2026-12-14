@@ -59,7 +59,7 @@ export default function CashFlowPage() {
   if (loading) {
     return (
       <div className="space-y-6">
-        <PageHeader icon={<LineChart className="w-5 h-5" />} eyebrow="Financial intelligence" title="Cash Flow" subtitle="How money moves through your business." />
+        <PageHeader accuracy="records" icon={<LineChart className="w-5 h-5" />} eyebrow="Financial intelligence" title="Cash Flow" subtitle="How money moves through your business." />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           {[0, 1, 2].map((i) => (
             <Skeleton key={i} className="h-28" />
@@ -102,25 +102,25 @@ export default function CashFlowPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={<LineChart className="w-5 h-5" />} eyebrow="Financial intelligence"
+      <PageHeader accuracy="records" icon={<LineChart className="w-5 h-5" />} eyebrow="Financial intelligence"
         title="Cash Flow"
         subtitle="Income, expenses and net movement — daily and weekly."
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 animate-fade-up">
-        <Stat
+        <Stat accuracy="records"
           label="Income · all time"
           value={formatMYR(income)}
           tone="positive"
           icon={<TrendingUp className="w-4 h-4" />}
         />
-        <Stat
+        <Stat accuracy="records"
           label="Expenses · all time"
           value={formatMYR(expenses)}
           tone="negative"
           icon={<TrendingDownIcon />}
         />
-        <Stat
+        <Stat accuracy="records"
           label="Net cash flow"
           value={formatSignedMYR(net)}
           tone={net >= 0 ? 'positive' : 'negative'}
@@ -159,6 +159,7 @@ export default function CashFlowPage() {
       {/* Daily net chart */}
       <Card className="animate-fade-up stagger-2">
         <CardHeader
+          accuracy="records"
           title="Daily net cash flow — last 90 days"
           subtitle="Money in minus money out, per day"
         />
@@ -205,6 +206,7 @@ export default function CashFlowPage() {
       {/* Weekly trend */}
       <Card className="animate-fade-up stagger-3">
         <CardHeader
+          accuracy="records"
           title="Weekly income vs expenses"
           subtitle="Last 12 weeks — spot the pattern behind your cash balance"
         />

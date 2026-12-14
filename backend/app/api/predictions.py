@@ -69,3 +69,43 @@ def check_anomaly(
         raise HTTPException(status_code=403, detail="User not associated with a business")
     service = AnomalyService(db, current_user.business_id)
     return AnomalyCheckResponse(**service.score_transaction(request.amount))
+
+
+def _score(entry: Optional[dict], metric: str, split: Optional[str] = None) -> Optional[dict]:
+    if not entry:
+        return None
+    m = entry.get("metrics") or {}
+    if split:
+        m = m.get(split) or {}
+    value = m.get(metric)
+    if value is None:
+        return None
+    return {
+        "model": entry.get("model_type") or entry.get("model_name"),
+        "metric": metric,
+        "value": round(float(value), 3),
+        "test_size": m.get("n"),
+        "dataset": entry.get("dataset"),
+        "trained_at": entry.get("trained_at"),
+    }
+
+
+@router.get("/model-scores")
+def model_scores(current_user: models.User = Depends(get_current_user)):
+    """The measured test scores of the models behind each part of FinMind,
+    read straight from data/models/registry.json (nothing is estimated here).
+
+    * forecast: the registry-selected forecaster, R² on held-out 30-day runs
+    * anomaly: the IsolationForest used by the Anomalies page, ROC-AUC
+    * fraud / credit_risk: the Intelligence Lab classifiers, ROC-AUC
+    """
+    from .intelligence_lab import _load
+
+    registry = _load("data/models/registry.json") or {}
+    selected = next((e for e in registry.values() if e.get("task") == "forecasting" and e.get("selected")), None)
+    return {
+        "forecast": _score(selected, "r2", "pooled_recursive_30d_scaled"),
+        "anomaly": _score(registry.get("finmind_anomaly"), "roc_auc"),
+        "fraud": _score(registry.get("finmind_fraud_paysim"), "roc_auc"),
+        "credit_risk": _score(registry.get("finmind_risk_credit"), "roc_auc"),
+    }

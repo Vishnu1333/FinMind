@@ -229,7 +229,7 @@ export default function CardsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={<CreditCard className="w-5 h-5" />} eyebrow="Banking"
+      <PageHeader accuracy="records" icon={<CreditCard className="w-5 h-5" />} eyebrow="Banking"
         title="Cards"
         subtitle="Freeze cards, switch payment types on or off and set daily limits. Blocking is permanent."
       />

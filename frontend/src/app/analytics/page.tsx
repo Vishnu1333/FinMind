@@ -51,7 +51,7 @@ export default function AnalyticsPage() {
   if (loading) {
     return (
       <div className="space-y-6">
-        <PageHeader icon={<PieChartIcon className="w-5 h-5" />} eyebrow="Financial intelligence" title="Analytics" subtitle="Understand where your money goes." />
+        <PageHeader accuracy="records" icon={<PieChartIcon className="w-5 h-5" />} eyebrow="Financial intelligence" title="Analytics" subtitle="Understand where your money goes." />
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
           {[0, 1].map((i) => (
             <Card key={i} className="p-6">
@@ -96,7 +96,7 @@ export default function AnalyticsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={<PieChartIcon className="w-5 h-5" />} eyebrow="Financial intelligence"
+      <PageHeader accuracy="records" icon={<PieChartIcon className="w-5 h-5" />} eyebrow="Financial intelligence"
         title="Analytics"
         subtitle="Category breakdown, merchant analysis and weekly trends."
       />
@@ -104,6 +104,7 @@ export default function AnalyticsPage() {
       {/* Spending by category */}
       <Card className="animate-fade-up">
         <CardHeader
+          accuracy="records"
           title="Spending by category"
           subtitle="All-time expenses, grouped by category"
         />
@@ -177,7 +178,7 @@ export default function AnalyticsPage() {
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
         {/* Top merchants */}
         <Card className="animate-fade-up stagger-1">
-          <CardHeader title="Top merchants" subtitle="Where your business spends the most" />
+          <CardHeader accuracy="records" title="Top merchants" subtitle="Where your business spends the most" />
           {merchants.error ? (
             <ErrorState
               message={apiErrorMessage(merchants.error, 'merchant analytics')}
@@ -218,7 +219,7 @@ export default function AnalyticsPage() {
 
         {/* Weekly trend */}
         <Card className="animate-fade-up stagger-2">
-          <CardHeader title="Weekly trend" subtitle="Income vs expenses, last 12 weeks" />
+          <CardHeader accuracy="records" title="Weekly trend" subtitle="Income vs expenses, last 12 weeks" />
           {trend.error ? (
             <ErrorState
               message={apiErrorMessage(trend.error, 'weekly trends')}

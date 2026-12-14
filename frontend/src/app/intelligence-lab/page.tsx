@@ -646,7 +646,7 @@ function Training({ data }: { data: Summary }) {
 
       <div className="grid xl:grid-cols-3 gap-4">
         <Card className="p-5">
-          <CardHeader className="px-0 pt-0" title="Forecasting protocol" subtitle="Online Retail + Sample Superstore" />
+          <CardHeader accuracy="forecast" className="px-0 pt-0" title="Forecasting protocol" subtitle="Online Retail + Sample Superstore" />
           <KV
             rows={[
               ['Split', String(fc.protocol.split ?? '—').replace(/0\.15000+\d*/, '0.15')],
@@ -674,7 +674,7 @@ function Training({ data }: { data: Summary }) {
         </Card>
 
         <Card className="p-5">
-          <CardHeader className="px-0 pt-0" title="Fraud protocol" subtitle="PaySim and ULB, trained separately" />
+          <CardHeader accuracy="fraud" className="px-0 pt-0" title="Fraud protocol" subtitle="PaySim and ULB, trained separately" />
           <KV
             rows={[
               ['PaySim split', 'Chronological by step'],
@@ -690,7 +690,7 @@ function Training({ data }: { data: Summary }) {
         </Card>
 
         <Card className="p-5">
-          <CardHeader className="px-0 pt-0" title="Credit-risk protocol" subtitle="UCI Default and German Credit" />
+          <CardHeader accuracy="risk" className="px-0 pt-0" title="Credit-risk protocol" subtitle="UCI Default and German Credit" />
           <KV
             rows={[
               ['Data type', 'Snapshot tables, no timestamps'],

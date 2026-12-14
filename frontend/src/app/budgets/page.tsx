@@ -81,6 +81,7 @@ function Budgets({ data, onChange }: { data: BudgetsResponse; onChange: () => vo
   return (
     <Card>
       <CardHeader
+        accuracy="records"
         title={`Budgets · ${data.month}`}
         subtitle={
           withLimit.length
@@ -270,6 +271,7 @@ function Goals({ goals, accounts, onChange }: { goals: Goal[]; accounts: Account
   return (
     <Card>
       <CardHeader
+        accuracy="records"
         title="Savings goals"
         subtitle="Set money aside for tax, equipment or a rainy day."
         action={
@@ -415,6 +417,7 @@ function Recurring({ items, total }: { items: RecurringItem[]; total: number }) 
   return (
     <Card>
       <CardHeader
+        accuracy="records"
         title="Bills & subscriptions"
         subtitle={items.length ? `Found in your last 6 months · about ${formatMYR(total)} a month` : 'Regular payments found in your history appear here.'}
       />
@@ -459,7 +462,7 @@ export default function BudgetsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
+      <PageHeader accuracy="records"
         icon={<Target className="w-5 h-5" />}
         eyebrow="Banking"
         title="Budgets & Goals"

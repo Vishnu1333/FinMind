@@ -85,7 +85,7 @@ export default function AnomaliesPage() {
   if (anomalies.loading) {
     return (
       <div className="space-y-6">
-        <PageHeader icon={<ShieldAlert className="w-5 h-5" />} eyebrow="Financial intelligence"
+        <PageHeader accuracy="anomaly" icon={<ShieldAlert className="w-5 h-5" />} eyebrow="Financial intelligence"
           title="Anomalies"
           subtitle="Isolation Forest (trained on public PaySim data) plus statistical evidence from your own history. A flag is a prompt to review, not proof of fraud."
         />
@@ -124,7 +124,7 @@ export default function AnomaliesPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={<ShieldAlert className="w-5 h-5" />} eyebrow="Financial intelligence"
+      <PageHeader accuracy="anomaly" icon={<ShieldAlert className="w-5 h-5" />} eyebrow="Financial intelligence"
         title="Anomalies"
         subtitle="Isolation Forest (trained on public PaySim data) plus statistical evidence from your own history. A flag is a prompt to review, not proof of fraud."
         actions={<Badge tone="neutral">Isolation Forest · trained on public PaySim data</Badge>}
@@ -224,6 +224,7 @@ export default function AnomaliesPage() {
       {/* Single transaction check */}
       <Card className="animate-fade-up stagger-3">
         <CardHeader
+          accuracy="anomaly"
           title="Check a transaction amount"
           subtitle="Score any hypothetical amount against your business's spending distribution"
         />

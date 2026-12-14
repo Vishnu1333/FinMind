@@ -170,7 +170,7 @@ export default function AccountsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={<Wallet className="w-5 h-5" />} eyebrow="Money"
+      <PageHeader accuracy="records" icon={<Wallet className="w-5 h-5" />} eyebrow="Money"
         title="Accounts"
         subtitle="The accounts you track, with what each holds now."
         actions={

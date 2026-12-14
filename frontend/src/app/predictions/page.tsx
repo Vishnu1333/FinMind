@@ -68,7 +68,7 @@ export default function PredictionsPage() {
   if (forecast.loading) {
     return (
       <div className="space-y-6">
-        <PageHeader icon={<TrendingUp className="w-5 h-5" />} eyebrow="Financial intelligence"
+        <PageHeader accuracy="forecast" icon={<TrendingUp className="w-5 h-5" />} eyebrow="Financial intelligence"
           title="Predictions"
           subtitle="Forecasts from the registered GRU model, trained on public daily series and applied to your business's own history."
         />
@@ -134,7 +134,7 @@ export default function PredictionsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={<TrendingUp className="w-5 h-5" />} eyebrow="Financial intelligence"
+      <PageHeader accuracy="forecast" icon={<TrendingUp className="w-5 h-5" />} eyebrow="Financial intelligence"
         title="Predictions"
         subtitle="Forecasts from the registered GRU model, trained on public daily series and applied to your business's own history."
         actions={
@@ -182,6 +182,7 @@ export default function PredictionsPage() {
       {/* Chart */}
       <Card className="animate-fade-up stagger-1">
         <CardHeader
+          accuracy="forecast"
           title={`Forecast — next ${days} days`}
           subtitle="Solid line: actual daily net · Dashed line: model prediction"
           action={<Badge tone="ink">Model prediction</Badge>}
@@ -238,6 +239,7 @@ export default function PredictionsPage() {
       {/* Model provenance */}
       <Card className="animate-fade-up stagger-2">
         <CardHeader
+          accuracy="forecast"
           title="Model provenance"
           subtitle="Exactly how this forecast was produced"
         />
