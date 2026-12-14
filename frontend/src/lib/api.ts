@@ -129,7 +129,7 @@ export const api = {
   },
 
   get: async <T>(endpoint: string): Promise<T> => {
-    const isPublicAuth = endpoint.startsWith('/auth/register') || endpoint.startsWith('/auth/login') || endpoint.startsWith('/auth/otp/');
+    const isPublicAuth = endpoint.startsWith('/auth/register') || endpoint.startsWith('/auth/login') || endpoint.startsWith('/auth/otp/') || endpoint.startsWith('/auth/password/');
     const response = await fetch(`${BASE_URL}${endpoint}`, {
       method: 'GET',
       headers: api.getHeaders(true, isPublicAuth),
@@ -142,7 +142,7 @@ export const api = {
     body?: unknown,
     isFormData: boolean = false,
   ): Promise<T> => {
-    const isPublicAuth = endpoint.startsWith('/auth/register') || endpoint.startsWith('/auth/login') || endpoint.startsWith('/auth/otp/');
+    const isPublicAuth = endpoint.startsWith('/auth/register') || endpoint.startsWith('/auth/login') || endpoint.startsWith('/auth/otp/') || endpoint.startsWith('/auth/password/');
     const response = await fetch(`${BASE_URL}${endpoint}`, {
       method: 'POST',
       headers: api.getHeaders(!isFormData, isPublicAuth),

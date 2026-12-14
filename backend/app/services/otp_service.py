@@ -12,6 +12,7 @@ Production refuses to start without one.
 """
 
 import hashlib
+from html import escape as html_escape
 import hmac
 import logging
 import secrets
@@ -85,17 +86,23 @@ def email_hint(email: str) -> str:
 def _send(email: str, code: str, purpose: str) -> None:
     minutes = max(1, config.OTP_TTL_SECONDS // 60)
     subject = f"{code} is your FinMind code"
-    lead = "Confirm your email to finish creating your FinMind account." if purpose == "signup" else "Use this code to finish signing in to FinMind."
-    text = (
-        f"{lead}\n\nYour code: {code}\n\nIt expires in {minutes} minutes. "
-        "If you didn't try to sign in, you can ignore this email; your password was entered, so consider changing it."
-    )
+    lead = {
+        "signup": "Confirm your email to finish creating your FinMind account.",
+        "reset": "Use this code to choose a new FinMind password.",
+    }.get(purpose, "Use this code to finish signing in to FinMind.")
+    if purpose == "reset":
+        footer = "If you didn't ask for a new password, ignore this email; your password stays the same."
+    elif purpose == "signup":
+        footer = "If you didn't create a FinMind account, ignore this email."
+    else:
+        footer = "If this wasn't you, ignore this email. Someone entered your password, so consider changing it."
+    text = f"{lead}\n\nYour code: {code}\n\nIt expires in {minutes} minutes. {footer}"
     html = (
         f'<div style="font-family:-apple-system,Segoe UI,sans-serif;max-width:480px">'
         f"<p>{lead}</p>"
         f'<p style="font-size:32px;font-weight:700;letter-spacing:6px;margin:24px 0">{code}</p>'
         f"<p>It expires in {minutes} minutes.</p>"
-        f'<p style="color:#6e6e73;font-size:13px">If this wasn\'t you, ignore this email. Someone entered your password, so consider changing it.</p></div>'
+        f'<p style="color:#6e6e73;font-size:13px">{html_escape(footer)}</p></div>'
     )
     if config.EMAIL_PROVIDER == "smtp":
         _send_smtp(email, subject, text, html)
@@ -235,9 +242,13 @@ def resend(db: Session, challenge_id: str) -> Challenge:
     return Challenge(row.id, email_hint(row.email), config.OTP_TTL_SECONDS, config.OTP_RESEND_SECONDS, row.purpose)
 
 
-def verify(db: Session, challenge_id: str, code: str) -> models.User:
-    """Check the code; on success the challenge is used up and the email counts as verified."""
+def verify(db: Session, challenge_id: str, code: str, purposes: tuple = ("login", "signup")) -> models.User:
+    """Check the code; on success the challenge is used up and the email counts as verified.
+    A code only works for what it was sent for: a password-reset code can't
+    sign someone in without setting a new password, and the other way round."""
     row = _usable(db, challenge_id)
+    if row.purpose not in purposes:
+        raise OtpError("This code has expired. Sign in again to get a new one.", 410)
     if row.attempts >= config.OTP_MAX_ATTEMPTS:
         raise OtpError("Too many wrong codes. Sign in again to get a new one.", 429)
     cleaned = "".join(ch for ch in (code or "") if ch.isdigit())

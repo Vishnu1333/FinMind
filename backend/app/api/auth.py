@@ -2,6 +2,8 @@ from fastapi import APIRouter, Depends, HTTPException, status, Request
 from pydantic import BaseModel, Field
 
 from fastapi.security import OAuth2PasswordBearer
+from pydantic import EmailStr
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ..db import get_db
@@ -14,8 +16,13 @@ router = APIRouter()
 
 oauth_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 
+def _norm_email(email: str) -> str:
+    return (email or "").strip().lower()
+
+
 def _get_user_by_email(db: Session, email: str):
-    return db.query(models.User).filter(models.User.email == email).first()
+    # Emails match whatever their capitals: "Ann@X.com" and "ann@x.com" are one account.
+    return db.query(models.User).filter(func.lower(models.User.email) == _norm_email(email)).first()
 
 def _get_user_by_id(db: Session, user_id: int):
     return db.query(models.User).filter(models.User.id == user_id).first()
@@ -85,7 +92,7 @@ def register(user_in: schemas.UserCreate, db: Session = Depends(get_db)):
     db.flush()  # obtain business.id without committing yet
     # Create user with hashed password
     user = models.User(
-        email=user_in.email,
+        email=_norm_email(user_in.email),
         hashed_password=hash_password(user_in.password),
         business_id=business.id,
         email_verified=not config.LOGIN_OTP,
@@ -136,7 +143,7 @@ def otp_verify(body: OtpVerifyRequest, db: Session = Depends(get_db)):
     """Finish signing in with the emailed code."""
     from ..services import otp_service
     try:
-        user = otp_service.verify(db, body.challenge_id, body.code)
+        user = otp_service.verify(db, body.challenge_id, body.code, purposes=("login", "signup"))
     except otp_service.OtpError as e:
         raise HTTPException(status_code=e.status, detail=e.message)
     return _tokens(user)
@@ -150,6 +157,50 @@ def otp_resend(body: OtpResendRequest, db: Session = Depends(get_db)):
         return otp_service.resend(db, body.challenge_id).body()
     except otp_service.OtpError as e:
         raise HTTPException(status_code=e.status, detail=e.message)
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    challenge_id: str = Field(..., min_length=1, max_length=128)
+    code: str = Field(..., min_length=1, max_length=16)
+    new_password: str = Field(..., min_length=8, max_length=128)
+
+
+@router.post("/password/forgot")
+def forgot_password(body: ForgotPasswordRequest, db: Session = Depends(get_db)):
+    """Email a 6-digit code for choosing a new password. The reply looks the
+    same whether or not the email has an account, so it can't be used to find
+    out who uses FinMind; for an unknown email no code is sent and any code
+    entered is refused."""
+    import secrets
+    from .. import config
+    from ..services import otp_service
+    user = _get_user_by_email(db, body.email)
+    if user is not None:
+        return _challenge(db, user, "reset")
+    return otp_service.Challenge(
+        secrets.token_urlsafe(32),
+        otp_service.email_hint(_norm_email(body.email)),
+        config.OTP_TTL_SECONDS,
+        config.OTP_RESEND_SECONDS,
+        "reset",
+    ).body()
+
+
+@router.post("/password/reset", response_model=schemas.Token)
+def reset_password(body: ResetPasswordRequest, db: Session = Depends(get_db)):
+    """Set a new password with the emailed code, then sign in."""
+    from ..services import otp_service
+    try:
+        user = otp_service.verify(db, body.challenge_id, body.code, purposes=("reset",))
+    except otp_service.OtpError as e:
+        raise HTTPException(status_code=e.status, detail=e.message)
+    user.hashed_password = hash_password(body.new_password)
+    db.commit()
+    return _tokens(user)
+
 
 @router.get("/me", response_model=schemas.MeResponse)
 def read_me(current_user: models.User = Depends(get_current_user)):

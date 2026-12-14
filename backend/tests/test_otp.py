@@ -229,3 +229,56 @@ def test_brevo_sends_the_code(monkeypatch):
     with pytest.raises(otp_service.OtpError) as e:
         otp_service._send("someone@example.com", "654321", "signup")
     assert e.value.status == 503
+
+
+def _confirmed(client, outbox, email, business):
+    r = _register(client, email, business)
+    assert _verify(client, r.json()["challenge_id"], outbox[-1][1]).status_code == 200
+
+
+def test_email_capitals_do_not_matter(client, outbox):
+    _confirmed(client, outbox, "Case.Mixed@FinMind.com", "Case Co")
+    r = client.post("/auth/login", json={"email": "case.mixed@finmind.com", "password": PASSWORD})
+    assert r.status_code == 200 and r.json()["otp_required"]
+    r = client.post("/auth/login", json={"email": "CASE.MIXED@finmind.com", "password": PASSWORD})
+    assert r.status_code == 200
+    # The same inbox can't open a second account by changing capitals.
+    assert _register(client, "CASE.mixed@finmind.com", "Case Co Two").status_code == 409
+
+
+def test_forgot_password_sets_a_new_one(client, outbox):
+    _confirmed(client, outbox, "otp_forgot@finmind.com", "Forgot Co")
+    r = client.post("/auth/password/forgot", json={"email": "otp_forgot@finmind.com"})
+    assert r.status_code == 200 and r.json()["purpose"] == "reset"
+    email, code, purpose = outbox[-1]
+    assert email == "otp_forgot@finmind.com" and purpose == "reset"
+
+    # A reset code can't be used to just sign in.
+    assert _verify(client, r.json()["challenge_id"], code).status_code == 410
+
+    r = client.post("/auth/password/forgot", json={"email": "otp_forgot@finmind.com"})
+    code = outbox[-1][1]
+    short = client.post("/auth/password/reset", json={"challenge_id": r.json()["challenge_id"], "code": code, "new_password": "short"})
+    assert short.status_code == 422
+    ok = client.post("/auth/password/reset", json={"challenge_id": r.json()["challenge_id"], "code": code, "new_password": "Brand-New-Pass-7"})
+    assert ok.status_code == 200 and ok.json()["access_token"]
+
+    # Old password no longer works; the new one does.
+    assert client.post("/auth/login", json={"email": "otp_forgot@finmind.com", "password": PASSWORD}).status_code == 401
+    assert client.post("/auth/login", json={"email": "otp_forgot@finmind.com", "password": "Brand-New-Pass-7"}).status_code == 200
+
+
+def test_forgot_password_does_not_reveal_accounts(client, outbox):
+    sent = len(outbox)
+    r = client.post("/auth/password/forgot", json={"email": "nobody_here@finmind.com"})
+    assert r.status_code == 200 and set(r.json()) == {"otp_required", "challenge_id", "email_hint", "expires_in", "resend_in", "purpose"}
+    assert len(outbox) == sent  # nothing is emailed
+    bad = client.post("/auth/password/reset", json={"challenge_id": r.json()["challenge_id"], "code": "123456", "new_password": "Whatever-123"})
+    assert bad.status_code == 410
+
+
+def test_login_code_cannot_reset_password(client, outbox):
+    _confirmed(client, outbox, "otp_mix@finmind.com", "Mix Co")
+    r = client.post("/auth/login", json={"email": "otp_mix@finmind.com", "password": PASSWORD})
+    bad = client.post("/auth/password/reset", json={"challenge_id": r.json()["challenge_id"], "code": outbox[-1][1], "new_password": "Sneaky-New-99"})
+    assert bad.status_code == 410
