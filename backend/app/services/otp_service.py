@@ -149,7 +149,14 @@ def _send_brevo(email: str, subject: str, text: str, html: str) -> None:
         log.error("Brevo request failed: %s", type(e).__name__)
         raise OtpError("We couldn't send the code. Try again in a minute.", 503)
     if r.status_code >= 300:
-        log.error("Brevo rejected the email: HTTP %s", r.status_code)
+        # Brevo's reply says why (wrong key, IP not authorised, sender not
+        # confirmed...). It holds no secrets, so log it to make fixes quick.
+        try:
+            body = r.json()
+            reason = (body.get("message") or body.get("code") or "") if isinstance(body, dict) else ""
+        except Exception:  # not JSON, or no body at all
+            reason = ""
+        log.error("Brevo rejected the email: HTTP %s %s", r.status_code, str(reason)[:300])
         raise OtpError("We couldn't send the code. Try again in a minute.", 503)
 
 

@@ -56,6 +56,9 @@ export default function RegisterPage() {
               ? `Please check the registration details: ${err.message}`
               : 'Please check the registration details.',
           );
+        } else if (err.status === 503 || err.status === 429) {
+          // The server says what went wrong, e.g. the code email couldn't be sent.
+          setError(err.message || 'FinMind could not complete registration. Please try again.');
         } else if (err.status >= 500) {
           setError('FinMind could not complete registration. Please try again.');
         } else {

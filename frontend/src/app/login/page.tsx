@@ -60,6 +60,8 @@ export default function LoginPage() {
           setError('Incorrect email or password. Try again, or use "Forgot password?" to set a new one.');
         } else if (err.status === 422) {
           setError('Please enter a valid email address and password.');
+        } else if (err.status === 503 || err.status === 429) {
+          setError(err.message || 'FinMind server error. Please try again later.');
         } else if (err.status >= 500) {
           setError('FinMind server error. Please try again later.');
         } else {
