@@ -8,7 +8,7 @@ module.exports = ({ config }) => {
     if (!/^https:\/\/[^/\s]+/.test(url)) {
       throw new Error(
         `The ${profile} build needs EXPO_PUBLIC_API_URL set to the HTTPS address of the FinMind backend ` +
-          `(for example with: eas env:create --environment ${profile} --name EXPO_PUBLIC_API_URL --value https://…).`,
+          `(set it under build.${profile}.env in eas.json).`,
       );
     }
   }
