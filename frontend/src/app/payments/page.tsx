@@ -434,7 +434,7 @@ function Payees({ payees, loading, onChange }: { payees: Payee[]; loading: boole
               ))}
             </Select>
           </Field>
-          <Field label="Account number" hint="6 to 20 digits. Simulated environment: no money leaves FinMind.">
+          <Field label="Account number" hint="6 to 20 digits. FinMind only records payments; no money leaves your bank.">
             <Input inputMode="numeric" value={form.account_number} onChange={(e) => setForm({ ...form, account_number: e.target.value })} className="tabular" />
           </Field>
           <Field label="Default reference (optional)">

@@ -163,7 +163,7 @@ function CardVisual({
           <div className="flex items-end justify-between mt-3">
             <div>
               <p className="text-[9.5px] text-white/60 uppercase tracking-wider">Business card</p>
-              <p className="text-[12px] text-white/85 mt-0.5">Virtual · Simulated environment</p>
+              <p className="text-[12px] text-white/85 mt-0.5">Virtual card · for tracking only</p>
             </div>
             <span className="w-9 h-7 rounded-md bg-gradient-to-br from-amber-200 to-amber-400" />
           </div>
@@ -253,7 +253,7 @@ export default function CardsPage() {
           <EmptyState
             icon={<CreditCard className="w-6 h-6" />}
             title="No cards issued"
-            description="Your business has no cards. Contact the help desk to request one."
+            description="FinMind doesn’t issue cards. To try the card controls, load sample data in Settings → Sample data."
           />
         </Card>
       ) : (

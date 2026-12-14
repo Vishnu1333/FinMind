@@ -17,7 +17,7 @@ function cn(...parts: Array<string | false | null | undefined>) {
  * - ai / photo: language and vision models have no measured score here, so the
  *   label says what they do instead of showing a number.
  */
-export type AccuracyKind = 'records' | 'forecast' | 'anomaly' | 'fraud' | 'risk' | 'ai' | 'photo';
+export type AccuracyKind = 'records' | 'forecast' | 'anomaly' | 'fraud' | 'risk' | 'ai' | 'photo' | 'documents';
 
 interface Score {
   model: string;
@@ -88,13 +88,19 @@ function describe(kind: AccuracyKind, scores: Scores | null): { text: string; ti
         title: 'Numbers come from FinMind’s own tools over your records; the AI only words the answer. Language models have no single accuracy score.',
         tone: 'none',
       };
+    case 'documents':
+      return {
+        text: 'Read from your files · not scored',
+        title: 'Text is extracted from the PDFs and text files you upload. There is no measured accuracy score for it; answers quote the passages they come from.',
+        tone: 'none',
+      };
     case 'photo':
       return { text: 'Photo reading · check before saving', title: 'Text read from photos has no measured accuracy score here. Check what it found before you save it.', tone: 'none' };
   }
 }
 
 export function AccuracyTag({ kind, className }: { kind: AccuracyKind; className?: string }) {
-  const scores = useScores(kind !== 'records' && kind !== 'ai' && kind !== 'photo');
+  const scores = useScores(kind !== 'records' && kind !== 'ai' && kind !== 'photo' && kind !== 'documents');
   const { text, title, tone } = describe(kind, scores);
   return (
     <span

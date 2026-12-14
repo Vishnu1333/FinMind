@@ -27,9 +27,9 @@ async function handleResponse<T>(response: Response): Promise<T> {
   const data = isJson && raw ? JSON.parse(raw) : raw;
 
   if (!response.ok) {
-    // A 401 from the sign-in endpoints means a wrong password or code, not an
-    // expired session, so it must not sign the user out.
-    if (response.status === 401 && !/\/auth\//.test(new URL(response.url).pathname)) {
+    // A 401 from a password or code check is a wrong answer, not an expired
+    // session, so it must not sign the user out.
+    if (response.status === 401 && !isCredentialCheck(new URL(response.url).pathname)) {
       api.clearToken();
       onUnauthorized?.();
     }
@@ -98,6 +98,76 @@ export function uploadWithProgress<T>(
   });
 }
 
+const REFRESH_KEY = 'finmind_refresh';
+
+/** Sign-in endpoints never carry a (possibly stale) token. */
+function isPublicAuthEndpoint(endpoint: string): boolean {
+  return ['/auth/register', '/auth/login', '/auth/otp/', '/auth/password/', '/auth/refresh'].some((p) => endpoint.startsWith(p));
+}
+
+/**
+ * A 401 from these means "wrong password or code", not an expired sign-in:
+ * never renew or sign out on them.
+ */
+function isCredentialCheck(endpoint: string): boolean {
+  return isPublicAuthEndpoint(endpoint) || endpoint.startsWith('/auth/delete-account');
+}
+
+/** Keep the refresh token that comes with any sign-in reply. */
+function rememberTokens(data: unknown) {
+  if (typeof window === 'undefined' || !data || typeof data !== 'object') return;
+  const t = data as { access_token?: unknown; refresh_token?: unknown };
+  if (typeof t.refresh_token === 'string') window.localStorage.setItem(REFRESH_KEY, t.refresh_token);
+}
+
+/**
+ * Sign-ins last 15 minutes; the refresh token (7 days) renews them. Several
+ * requests that fail together share one renewal. Resolves false when there is
+ * nothing to renew with or the server refuses, and the user must sign in again.
+ */
+let renewing: Promise<boolean> | null = null;
+function renewSignIn(): Promise<boolean> {
+  if (renewing) return renewing;
+  renewing = (async () => {
+    const refresh = typeof window !== 'undefined' ? window.localStorage.getItem(REFRESH_KEY) : null;
+    if (!refresh) return false;
+    try {
+      const r = await fetch(`${BASE_URL}/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: refresh }),
+      });
+      if (!r.ok) return false;
+      const data = (await r.json()) as { access_token?: string; refresh_token?: string };
+      if (!data.access_token) return false;
+      api.setToken(data.access_token);
+      rememberTokens(data);
+      return true;
+    } catch {
+      return false;
+    }
+  })().finally(() => {
+    // let the next expiry renew again
+    setTimeout(() => {
+      renewing = null;
+    }, 0);
+  });
+  return renewing;
+}
+
+/** fetch with the current sign-in; on 401, renew once and retry. */
+async function send<T>(endpoint: string, init: RequestInit, isPublicAuth: boolean, json = true): Promise<T> {
+  const go = () =>
+    fetch(`${BASE_URL}${endpoint}`, { ...init, headers: api.getHeaders(json, isPublicAuth) });
+  let response = await go();
+  if (response.status === 401 && !isCredentialCheck(endpoint) && (await renewSignIn())) {
+    response = await go();
+  }
+  const data = await handleResponse<T>(response);
+  if (isPublicAuthEndpoint(endpoint)) rememberTokens(data);
+  return data;
+}
+
 export const api = {
   getToken: () => {
     if (typeof window !== 'undefined') {
@@ -115,6 +185,7 @@ export const api = {
   clearToken: () => {
     if (typeof window !== 'undefined') {
       window.localStorage.removeItem('finmind_token');
+      window.localStorage.removeItem(REFRESH_KEY);
     }
   },
 
@@ -129,12 +200,7 @@ export const api = {
   },
 
   get: async <T>(endpoint: string): Promise<T> => {
-    const isPublicAuth = endpoint.startsWith('/auth/register') || endpoint.startsWith('/auth/login') || endpoint.startsWith('/auth/otp/') || endpoint.startsWith('/auth/password/');
-    const response = await fetch(`${BASE_URL}${endpoint}`, {
-      method: 'GET',
-      headers: api.getHeaders(true, isPublicAuth),
-    });
-    return handleResponse<T>(response);
+    return send<T>(endpoint, { method: 'GET' }, isPublicAuthEndpoint(endpoint));
   },
 
   post: async <T>(
@@ -142,22 +208,16 @@ export const api = {
     body?: unknown,
     isFormData: boolean = false,
   ): Promise<T> => {
-    const isPublicAuth = endpoint.startsWith('/auth/register') || endpoint.startsWith('/auth/login') || endpoint.startsWith('/auth/otp/') || endpoint.startsWith('/auth/password/');
-    const response = await fetch(`${BASE_URL}${endpoint}`, {
-      method: 'POST',
-      headers: api.getHeaders(!isFormData, isPublicAuth),
-      body: isFormData ? (body as FormData) : JSON.stringify(body ?? {}),
-    });
-    return handleResponse<T>(response);
+    return send<T>(
+      endpoint,
+      { method: 'POST', body: isFormData ? (body as FormData) : JSON.stringify(body ?? {}) },
+      isPublicAuthEndpoint(endpoint),
+      !isFormData,
+    );
   },
 
   put: async <T>(endpoint: string, body?: unknown): Promise<T> => {
-    const response = await fetch(`${BASE_URL}${endpoint}`, {
-      method: 'PUT',
-      headers: api.getHeaders(),
-      body: JSON.stringify(body ?? {}),
-    });
-    return handleResponse<T>(response);
+    return send<T>(endpoint, { method: 'PUT', body: JSON.stringify(body ?? {}) }, false);
   },
 
   /** Download an authenticated file (e.g. a CSV statement) and save it in the browser. */
@@ -177,11 +237,7 @@ export const api = {
   },
 
   delete: async <T>(endpoint: string): Promise<T> => {
-    const response = await fetch(`${BASE_URL}${endpoint}`, {
-      method: 'DELETE',
-      headers: api.getHeaders(),
-    });
-    return handleResponse<T>(response);
+    return send<T>(endpoint, { method: 'DELETE' }, false);
   },
 };
 

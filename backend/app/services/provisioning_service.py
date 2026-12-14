@@ -189,11 +189,15 @@ class ProvisioningService:
         added = {"accounts": 0, "transactions": 0, "cards": 0}
         if not self.sample_accounts(business.id):
             categories = self.ensure_categories()
+            # "Open since" matches the start of the sample history, not today.
+            opened = datetime.utcnow().replace(hour=9, minute=0, second=0, microsecond=0) - timedelta(days=HISTORY_DAYS)
             operating = models.Account(
-                user_id=user.id, business_id=business.id, name=f"{SAMPLE_PREFIX}Operating Account", balance=Decimal("0")
+                user_id=user.id, business_id=business.id, name=f"{SAMPLE_PREFIX}Operating Account",
+                balance=Decimal("0"), created_at=opened,
             )
             savings = models.Account(
-                user_id=user.id, business_id=business.id, name=f"{SAMPLE_PREFIX}Business Savings", balance=Decimal("0")
+                user_id=user.id, business_id=business.id, name=f"{SAMPLE_PREFIX}Business Savings",
+                balance=Decimal("0"), created_at=opened,
             )
             self.db.add_all([operating, savings])
             self.db.flush()

@@ -174,14 +174,9 @@ export default function LoginPage() {
               />
             </div>
             <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label htmlFor="password" className="block text-[13px] font-medium text-ink-700">
-                  Password
-                </label>
-                <Link href="/forgot-password" className="text-[12.5px] font-medium text-primary-600 hover:text-primary-700">
-                  Forgot password?
-                </Link>
-              </div>
+              <label htmlFor="password" className="block text-[13px] font-medium text-ink-700 mb-1.5">
+                Password
+              </label>
               <Input
                 id="password"
                 type="password"
@@ -191,6 +186,11 @@ export default function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
+              <div className="mt-1.5 text-right">
+                <Link href="/forgot-password" className="text-[12.5px] font-medium text-primary-600 hover:text-primary-700">
+                  Forgot password?
+                </Link>
+              </div>
             </div>
             <Button type="submit" loading={isLoading} className="w-full mt-2">
               Continue

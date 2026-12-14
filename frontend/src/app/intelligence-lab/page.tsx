@@ -281,7 +281,7 @@ function Overview({ data }: { data: Summary }) {
         ))}
       </div>
 
-      <Section icon={<Layers className="w-4.5 h-4.5" />} title="What FinMind does" subtitle="An SME banking workspace with six sub-systems that share one backend and one business-scoped database.">
+      <Section icon={<Layers className="w-4.5 h-4.5" />} title="What FinMind does" subtitle="A money tracker for small businesses, with six sub-systems that share one backend and one business-scoped database.">
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {[
             ['Financial management', 'Accounts, transactions, cards and cash flow for each business.'],

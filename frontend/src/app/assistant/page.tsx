@@ -620,6 +620,9 @@ export default function AssistantPage() {
   }, [voiceMode]);
 
   useEffect(() => {
+    // Only follow the conversation once there is one; otherwise the welcome
+    // (and its heading) would be scrolled out of view on small screens.
+    if (!isTyping && !messages.some((m) => m.role === 'user')) return;
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [messages, isTyping]);
 

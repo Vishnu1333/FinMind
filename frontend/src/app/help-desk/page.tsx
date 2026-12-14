@@ -174,7 +174,7 @@ export default function HelpDeskPage() {
           <EmptyState
             icon={<LifeBuoy className="w-6 h-6" />}
             title="No support tickets"
-            description="If something looks wrong — a transaction, a card, a document — raise a ticket and the team will investigate."
+            description="If something looks wrong — a transaction, a card, a document — raise a ticket to keep a record of it here. For anything urgent, use the support email on the Support page."
           />
         ) : (
           <div className="list-stagger divide-y divide-ink-950/[0.05]">
