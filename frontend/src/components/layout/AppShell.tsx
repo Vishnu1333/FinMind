@@ -28,18 +28,16 @@ const SIDEBAR_KEY = 'finmind-sidebar';
 
 function Wordmark({ collapsed = false }: { collapsed?: boolean }) {
   return (
-    <Link href="/dashboard" className="flex items-center gap-2.5 px-1 focus-ring rounded-xl" aria-label="FinMind dashboard">
+    <Link href="/dashboard" className={cn('flex items-center focus-ring rounded-xl', collapsed ? 'justify-center' : 'gap-2.5 px-1')} aria-label="FinMind dashboard">
       <span className="relative w-9 h-9 rounded-[12px] brand-gradient flex items-center justify-center shadow-[0_4px_14px_rgba(51,88,230,0.45),inset_0_1px_0_rgba(255,255,255,0.45)] shrink-0">
         <Sparkles className="w-[18px] h-[18px] text-white" />
       </span>
-      <span
-        className={cn(
-          'text-[17px] font-semibold tracking-tight text-ink-950 whitespace-nowrap transition-[opacity,transform] duration-300 ease-[var(--ease-out)]',
-          collapsed ? 'opacity-0 -translate-x-2 pointer-events-none' : 'opacity-100',
-        )}
-      >
-        Fin<span className="text-primary-600">Mind</span>
-      </span>
+      {/* Out of the layout when collapsed, so the tile alone is centred. */}
+      {!collapsed && (
+        <span className="text-[17px] font-semibold tracking-tight text-ink-950 whitespace-nowrap animate-fade-in">
+          Fin<span className="text-primary-600">Mind</span>
+        </span>
+      )}
     </Link>
   );
 }
