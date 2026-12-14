@@ -274,20 +274,22 @@ export function ProgressBar({
 
 /** Softly breathing luminous orb used as the AI activity indicator. */
 export function AiOrb({ size = 28, active = false, className }: { size?: number; active?: boolean; className?: string }) {
+  // FinMind AI mark: a rounded tile in the brand gradient with a white
+  // four-point spark (and a small companion spark). While the assistant is
+  // working, the spark breathes; nothing else moves.
   return (
     <span
       aria-hidden
-      className={cn('relative inline-flex shrink-0 items-center justify-center', className)}
-      style={{ width: size, height: size }}
+      className={cn('ai-mark relative inline-flex shrink-0 items-center justify-center brand-gradient', className)}
+      style={{ width: size, height: size, borderRadius: Math.round(size * 0.3) }}
     >
-      <span
-        className={cn('absolute inset-0 rounded-full brand-gradient', active && 'orb')}
-        style={{ boxShadow: '0 0 18px rgba(90,130,255,0.55), inset 0 1px 1px rgba(255,255,255,0.6)' }}
-      />
-      <span
-        className="absolute rounded-full bg-white/70 blur-[2px]"
-        style={{ width: size * 0.32, height: size * 0.18, top: size * 0.16, left: size * 0.26 }}
-      />
+      <svg viewBox="0 0 24 24" width={size * 0.62} height={size * 0.62} className={cn(active && 'ai-mark-spark')}>
+        <path
+          d="M11 3.5c.5 3.9 2.6 6 6.5 6.5-3.9.5-6 2.6-6.5 6.5-.5-3.9-2.6-6-6.5-6.5 3.9-.5 6-2.6 6.5-6.5Z"
+          fill="#fff"
+        />
+        <path d="M18.2 14.6c.2 1.6 1 2.4 2.6 2.6-1.6.2-2.4 1-2.6 2.6-.2-1.6-1-2.4-2.6-2.6 1.6-.2 2.4-1 2.6-2.6Z" fill="#fff" opacity="0.8" />
+      </svg>
     </span>
   );
 }

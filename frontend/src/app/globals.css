@@ -676,6 +676,17 @@ html[data-transparency="reduced"] .ambient-backdrop {
   animation: orb-breathe 2.4s var(--ease-in-out) infinite;
 }
 
+/* FinMind AI mark (AiOrb): a soft inner highlight and a quiet shadow */
+.ai-mark {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 2px 8px -2px rgba(51, 88, 230, 0.45);
+}
+.ai-mark-spark {
+  transform-origin: center;
+  animation: orb-breathe 1.8s var(--ease-in-out) infinite;
+}
+
 /* flowing data path (assistant routing, Lab constellation) */
 .flow-path {
   stroke-dasharray: 6 6;
