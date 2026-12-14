@@ -158,20 +158,6 @@ def test_codes_off_keeps_password_only_login(client, monkeypatch):
     assert r.status_code == 200 and r.json()["access_token"]
 
 
-def test_review_account_uses_its_fixed_code(client, outbox, monkeypatch):
-    r = _register(client, "otp_review@finmind.com", "Review Co")
-    _verify(client, r.json()["challenge_id"], outbox[-1][1])
-    monkeypatch.setattr(config, "REVIEW_EMAIL", "otp_review@finmind.com")
-    monkeypatch.setattr(config, "REVIEW_CODE", "246810")
-    sent = len(outbox)
-    login = client.post("/auth/login", json={"email": "otp_review@finmind.com", "password": PASSWORD})
-    assert len(outbox) == sent  # nothing is emailed
-    assert _verify(client, login.json()["challenge_id"], "246810").status_code == 200
-    # Everyone else still gets a random emailed code.
-    other = _register(client, "otp_notreview@finmind.com", "Other Co")
-    assert len(outbox) == sent + 1 and outbox[-1][0] == "otp_notreview@finmind.com"
-
-
 def test_gmail_smtp_sends_the_code(monkeypatch):
     """With a Gmail app password set, the code goes out over SMTP over SSL."""
     seen = {}

@@ -133,14 +133,6 @@ EMAIL_PROVIDER = (
     else ""
 )
 
-# App Store review: Apple's reviewers can't read your inbox, so one named,
-# already-confirmed account may sign in with a fixed code you give them in
-# the review notes. Leave both unset except while a build is in review.
-REVIEW_EMAIL = os.getenv("REVIEW_EMAIL", "").strip().lower()
-REVIEW_CODE = os.getenv("REVIEW_CODE", "").strip()
-if REVIEW_EMAIL and not (len(REVIEW_CODE) == 6 and REVIEW_CODE.isdigit()):
-    raise RuntimeError("REVIEW_EMAIL needs REVIEW_CODE set to 6 digits.")
-
 if APP_ENV == "production" and not (EMAIL_PROVIDER and OTP_EMAIL_FROM):
     raise RuntimeError(
         "APP_ENV=production needs a way to email sign-in codes: BREVO_API_KEY or RESEND_API_KEY "

@@ -1,4 +1,4 @@
-"""Public pages the App Store listing links to: the privacy policy and a
+"""Public pages the website links to: the privacy policy and a
 support page. No sign-in is needed, and the pages hold no user data."""
 
 import html
@@ -21,7 +21,7 @@ def _contact() -> str:
     if email:
         safe = html.escape(email)
         return f'<a href="mailto:{safe}">{safe}</a>'
-    return "the support address on FinMind's App Store page"
+    return "the support address on the FinMind website"
 
 
 def _page(title: str, body: str) -> HTMLResponse:
@@ -53,10 +53,10 @@ def privacy_policy() -> HTMLResponse:
 <p>To answer a question, the FinMind server may send the question and the relevant figures to Google's Gemini service. With <b>Private mode</b> turned on in the Assistant, the answer is made on the FinMind server only and nothing goes to a cloud AI. Web search is only used for general questions, never with your business records, and never in Private mode.</p>
 
 <h2>Where it is stored</h2>
-<p>Your data is stored in FinMind's database and sent over encrypted connections (HTTPS). On your phone, the app keeps only your sign-in tokens, in the system's secure storage.</p>
+<p>Your data is stored in FinMind's database and sent over encrypted connections (HTTPS). Your browser keeps only your sign-in token.</p>
 
 <h2>Deleting your data</h2>
-<p>In the app, open <b>More → Delete account</b> and confirm with your password. This permanently deletes your business, accounts, everything you recorded, budgets, goals, documents and assistant history. It cannot be undone.</p>
+<p>On the website, open <b>Settings → Delete account</b> and confirm with your password. This permanently deletes your business, accounts, everything you recorded, budgets, goals, documents and assistant history. It cannot be undone.</p>
 
 <h2>Children</h2>
 <p>FinMind is meant for businesses and is not directed at children.</p>

@@ -76,11 +76,6 @@ def _new_code() -> str:
     return f"{secrets.randbelow(1_000_000):06d}"
 
 
-def _is_review(email: str, purpose: str) -> bool:
-    """The App Store review account signs in with its fixed code, unsent."""
-    return bool(config.REVIEW_EMAIL) and purpose == "login" and email.lower() == config.REVIEW_EMAIL
-
-
 def email_hint(email: str) -> str:
     """t•••@example.com, so the user can tell which inbox to check."""
     name, _, domain = email.partition("@")
@@ -191,8 +186,7 @@ def start(db: Session, user: models.User, purpose: str) -> Challenge:
     ).update({models.LoginCode.consumed_at: now}, synchronize_session=False)
 
     challenge_id = secrets.token_urlsafe(32)
-    review = _is_review(user.email, purpose)
-    code = config.REVIEW_CODE if review else _new_code()
+    code = _new_code()
     row = models.LoginCode(
         id=challenge_id,
         user_id=user.id,
@@ -207,8 +201,7 @@ def start(db: Session, user: models.User, purpose: str) -> Challenge:
     db.add(row)
     db.flush()
     try:
-        if not review:
-            _send(user.email, code, purpose)
+        _send(user.email, code, purpose)
     except OtpError:
         db.rollback()
         raise
@@ -231,15 +224,13 @@ def resend(db: Session, challenge_id: str) -> Challenge:
         raise OtpError(f"You can ask for a new code in {wait} seconds.", 429)
     if row.sends >= config.OTP_MAX_SENDS:
         raise OtpError("Too many codes were sent. Sign in again to start over.", 429)
-    review = _is_review(row.email, row.purpose)
-    code = config.REVIEW_CODE if review else _new_code()
+    code = _new_code()
     row.code_hash = _hash(row.id, code)
     row.attempts = 0
     row.sends += 1
     row.last_sent_at = now
     row.expires_at = now + timedelta(seconds=config.OTP_TTL_SECONDS)
-    if not review:
-        _send(row.email, code, row.purpose)
+    _send(row.email, code, row.purpose)
     db.commit()
     return Challenge(row.id, email_hint(row.email), config.OTP_TTL_SECONDS, config.OTP_RESEND_SECONDS, row.purpose)
 
